@@ -270,7 +270,33 @@
         <v-card-title>Cadastro manual de alunos</v-card-title>
         <v-card-text>
           <p class="text-body-2 text-grey-darken-1 mb-4">Preencha o nome do aluno (3 a 200 caracteres) e o número da chamada. A matrícula é opcional. O aluno cria o PIN no primeiro acesso.</p>
-          <v-select v-model="manualTurmaId" :items="turmasManuais" item-title="nome" item-value="id" label="Turma" variant="outlined" no-data-text="Nenhuma turma ativa disponível" :rules="[regras.obrigatorio]" />
+          <div class="d-flex flex-column flex-sm-row align-sm-start ga-2 mb-4">
+            <v-select v-model="manualTurmaId" :items="turmasManuais" item-title="nome" item-value="id" label="Turma" variant="outlined" no-data-text="Nenhuma turma ativa disponível" :rules="[regras.obrigatorio]" hide-details="auto" />
+            <v-dialog v-model="dialogCriarTurmaManual" max-width="500" :persistent="salvandoTurmaManual" aria-label="Criar nova turma">
+              <template #activator="{ props }">
+                <v-btn v-bind="props" :disabled="salvandoManual" variant="outlined" prepend-icon="mdi-plus" class="text-none mt-sm-2" @click="prepararTurmaManual">
+                  Criar nova turma
+                </v-btn>
+              </template>
+              <v-card title="Criar nova turma">
+                <v-form @submit.prevent="salvarTurmaManual">
+                  <v-card-text>
+                    <CamposObrigatoriosTurma
+                      v-model:nome="novaTurmaManual.nome"
+                      v-model:serie="novaTurmaManual.serie"
+                      v-model:ano-letivo="novaTurmaManual.anoLetivo"
+                    />
+                    <v-alert v-if="erroTurmaManual" type="error" variant="tonal">{{ erroTurmaManual }}</v-alert>
+                  </v-card-text>
+                  <v-card-actions>
+                    <v-spacer />
+                    <v-btn :disabled="salvandoTurmaManual" @click="dialogCriarTurmaManual = false">Cancelar</v-btn>
+                    <v-btn type="submit" color="primary" variant="flat" :loading="salvandoTurmaManual">Criar turma</v-btn>
+                  </v-card-actions>
+                </v-form>
+              </v-card>
+            </v-dialog>
+          </div>
           <input ref="inputImportacao" type="file" accept=".csv,.xls,.xlsx" class="d-none" @change="aoSelecionarImportacao" />
           <div class="d-flex align-center ga-3 mb-3">
             <v-btn type="button" variant="outlined" prepend-icon="mdi-file-upload" @click="abrirSeletorImportacao">Selecionar arquivo</v-btn>
@@ -581,6 +607,7 @@ import { ref, computed, onMounted } from 'vue'
 import { usuarioService } from '@/services/usuarioService'
 import { turmaService } from '@/services/turmaService'
 import { useAuthStore } from '@/stores/auth'
+import CamposObrigatoriosTurma from '@/components/CamposObrigatoriosTurma.vue'
 
 const authStore = useAuthStore()
 
@@ -643,6 +670,10 @@ const mostrarSenhaAtual = ref(false)
 const mostrarSenhaNova = ref(false)
 const turmasManuais = ref([])
 const manualTurmaId = ref(null)
+const dialogCriarTurmaManual = ref(false)
+const novaTurmaManual = ref({})
+const salvandoTurmaManual = ref(false)
+const erroTurmaManual = ref(null)
 const linhasManuais = ref([])
 const convitesManuais = ref([])
 const erroManual = ref(null)
@@ -761,6 +792,43 @@ async function abrirCadastroManual() {
   } catch {
     erroManual.value = 'Não foi possível carregar as turmas.'
     dialogCadastroManual.value = true
+  }
+}
+
+function prepararTurmaManual() {
+  erroTurmaManual.value = null
+  novaTurmaManual.value = { nome: '', serie: null, anoLetivo: new Date().getFullYear() }
+}
+
+async function salvarTurmaManual(validacao) {
+  if (salvandoTurmaManual.value) return
+
+  salvandoTurmaManual.value = true
+  erroTurmaManual.value = null
+  try {
+    const { valid } = await validacao
+    if (!valid) return
+
+    const [contexto] = await usuarioService.listarContextosEscolares()
+    if (!contexto?.escolaId) {
+      erroTurmaManual.value = 'Não foi possível identificar a escola ativa para criar a turma.'
+      return
+    }
+    const turma = await turmaService.criar({
+      ...novaTurmaManual.value,
+      nome: novaTurmaManual.value.nome.trim(),
+      anoLetivo: Number(novaTurmaManual.value.anoLetivo),
+      professorResponsavelId: authStore.usuario.id,
+      escolaId: contexto.escolaId
+    })
+    turmasManuais.value.push(turma)
+    manualTurmaId.value = turma.id
+    erroManual.value = null
+    dialogCriarTurmaManual.value = false
+  } catch (erro) {
+    erroTurmaManual.value = erro.response?.data?.mensagem || 'Não foi possível criar a turma. Tente novamente.'
+  } finally {
+    salvandoTurmaManual.value = false
   }
 }
 
