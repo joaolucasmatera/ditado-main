@@ -109,7 +109,16 @@ async function run() {
     await velocidade.press('Escape');
     await expect(menu).toBeHidden();
     await expect(gatilho).toBeFocused();
-    await expect.poll(() => page.evaluate(() => window.transicoesVelocidade)).toContain(0.12);
+    const duracaoSaida = await page.evaluate(() => {
+      const amostra = document.createElement('div');
+      amostra.hidden = true;
+      amostra.className = 'v-overlay__content velocidade-popover-leave-active';
+      document.body.append(amostra);
+      const duracao = getComputedStyle(amostra).transitionDuration;
+      amostra.remove();
+      return duracao.split(',').map(valor => valor.trim());
+    });
+    expect(duracaoSaida).toEqual(['0.12s', '0.12s']);
 
     await botao.press('Enter');
     await expect(botao).toHaveAccessibleName('Pausar');
