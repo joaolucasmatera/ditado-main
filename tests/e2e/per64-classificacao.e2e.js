@@ -119,7 +119,7 @@ async function run() {
     }, { timeout: 40000, intervals: [500] }).toBe(true);
     await page.reload();
     await expect(linha).toContainText('Preste atenção na escrita da palavra café.');
-    await expect(page.getByText('33.3%', { exact: true })).toBeVisible();
+    await expect(page.getByText('33.33%', { exact: true })).toBeVisible();
     await expect(page.getByText('Sem resposta', { exact: true })).toBeVisible();
     const final = await api('GET', resultadoPath, 200, undefined, escola.authAluno.token);
     assert.equal(final.nota, original.nota);

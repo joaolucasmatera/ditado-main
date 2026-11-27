@@ -7,20 +7,6 @@
 
     <v-row v-else-if="resultado">
       <v-col cols="12">
-        <!-- Card de Nota Perfeita -->
-        <v-card v-if="resultado.nota === 100" elevation="4" class="mb-6 perfection-card">
-          <v-card-text class="pa-8 text-center">
-            <div class="trophy-container">
-              <v-icon size="80" color="amber-darken-1" class="trophy-icon">mdi-trophy</v-icon>
-            </div>
-            <h2 class="text-h4 font-weight-bold mt-4 mb-2 text-amber-darken-2">🎉 Nota Perfeita! 🎉</h2>
-            <p class="text-h6 mb-3">Você acertou todas as palavras!</p>
-            <div class="stars-container">
-              <v-icon v-for="i in 3" :key="i" size="32" color="amber" class="star-icon">mdi-star</v-icon>
-            </div>
-          </v-card-text>
-        </v-card>
-
         <!-- Resumo do Resultado -->
         <v-card elevation="1" class="mb-6">
           <v-card-title class="pa-6 d-flex align-center border-b bg-success-lighten-5">
@@ -32,9 +18,14 @@
               <v-col cols="12" md="3">
                 <v-list-item>
                   <v-list-item-subtitle class="text-caption">Sua Nota</v-list-item-subtitle>
-                  <v-list-item-title class="text-h4 font-weight-bold" :class="obterCorNota(resultado.nota)">
-                    {{ resultado.nota?.toFixed(1) }}%
-                  </v-list-item-title>
+                  <div class="d-flex align-center flex-wrap ga-2">
+                    <span class="text-h4 font-weight-bold">{{ resultado.nota }}%</span>
+                    <span class="estrelas-nota" role="img" :aria-label="`${estrelas} de 3 estrelas`">
+                      <v-icon v-for="i in 3" :key="i" size="20" aria-hidden="true"
+                        :class="{ 'estrela-preenchida': i <= estrelas }"
+                        :icon="i <= estrelas ? 'mdi-star' : 'mdi-star-outline'" />
+                    </span>
+                  </div>
                 </v-list-item>
               </v-col>
               <v-col cols="12" md="3">
@@ -56,7 +47,12 @@
                 </v-list-item>
               </v-col>
             </v-row>
+            <p class="text-body-1 font-weight-medium px-4 mt-4 mb-0">{{ incentivo }}</p>
           </v-card-text>
+          <div v-if="comemorar" class="confetes-nota" aria-hidden="true"
+            @animationend="comemorar = false" @animationcancel="comemorar = false">
+            <span v-for="i in 8" :key="i" class="confete" :style="{ '--confete-i': i }"></span>
+          </div>
         </v-card>
 
         <!-- Respostas e dicas -->
@@ -120,14 +116,30 @@
 </template>
 
 <script setup>
-import { ref, onMounted } from 'vue';
+import { computed, ref, onMounted } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { ditadoService } from '@/services/ditadoService';
+import { consumirTentativaPerfeita } from '@/utils/comemoracaoResultado';
 
 const route = useRoute();
 const router = useRouter();
 const resultado = ref(null);
 const carregando = ref(true);
+const comemorar = ref(false);
+
+const estrelas = computed(() => {
+  const nota = resultado.value.nota;
+  if (nota === 100) return 3;
+  return nota < 40 ? 1 : 2;
+});
+
+const incentivo = computed(() => {
+  const nota = resultado.value.nota;
+  if (nota === 100) return 'Incrível! Você deve ser um gênio do português!';
+  if (nota > 70) return 'Nossa, mas foi quase! Mais uma tentativa e você consegue!';
+  if (nota >= 40) return 'Uau, você é esperto, hein? Ainda precisa estudar mais.';
+  return 'Todo mundo erra de vez em quando. O importante é não desistir!';
+});
 
 const estadosDica = {
   Aguardando: { texto: 'Sua dica ainda está sendo preparada.', icone: 'mdi-clock-outline', cor: 'info' },
@@ -142,23 +154,21 @@ const snackbar = ref({
 });
 
 onMounted(async () => {
+  const tentativa = route.query.tentativa;
+  const tentativaPerfeita = consumirTentativaPerfeita(tentativa);
   try {
-    resultado.value = route.query.tentativa
-      ? await ditadoService.obterMeuResultado(route.query.tentativa)
+    resultado.value = tentativa
+      ? await ditadoService.obterMeuResultado(tentativa)
       : window.history.state?.resultado;
     if (!resultado.value) mostrarSnackbar('Resultado indisponível.', 'error');
+    comemorar.value = tentativaPerfeita && resultado.value?.nota === 100 &&
+      !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   } catch {
     mostrarSnackbar('Resultado indisponível.', 'error');
   } finally {
     carregando.value = false;
   }
 });
-
-function obterCorNota(nota) {
-  if (nota >= 80) return 'success';
-  if (nota >= 60) return 'warning';
-  return 'error';
-}
 
 function voltarParaDitados() {
   router.push('/aluno');
@@ -215,77 +225,60 @@ function mostrarSnackbar(mensagem, cor = 'info') {
   border-bottom: 1px solid #e0e0e0;
 }
 
-/* Card de nota perfeita */
-.perfection-card {
-  background: linear-gradient(135deg, #fff9c4 0%, #fff59d 100%);
-  border: 2px solid #ffc107;
-  position: relative;
-  overflow: hidden;
+.estrelas-nota {
+  display: inline-flex;
+  gap: 3px;
+  color: rgba(var(--v-theme-on-surface), 0.68);
 }
 
-.perfection-card::before {
-  content: '';
+.estrela-preenchida {
+  color: #805300;
+}
+
+.confetes-nota {
+  --duracao-confetes: 480ms;
   position: absolute;
-  top: -50%;
-  left: -50%;
-  width: 200%;
-  height: 200%;
-  background: radial-gradient(circle, rgba(255, 193, 7, 0.1) 0%, transparent 70%);
-  animation: shimmer 3s ease-in-out infinite;
+  top: 108px;
+  left: 106px;
+  pointer-events: none;
 }
 
-@keyframes shimmer {
-  0%, 100% {
-    transform: translate(0, 0);
+.confete {
+  --distancia-x: calc((var(--confete-i) - 4.5) * 19px);
+  position: absolute;
+  width: 6px;
+  height: 9px;
+  border-radius: 2px;
+  background: #c18000;
+  opacity: 0;
+  animation: espalhar-confete var(--duracao-confetes) cubic-bezier(0.32, 0.72, 0, 1) both;
+}
+
+.confete:nth-child(2n) {
+  background: #236e67;
+}
+
+.confete:nth-child(3n) {
+  background: #7f4a87;
+}
+
+@keyframes espalhar-confete {
+  0% {
+    transform: scale(0.35);
   }
-  50% {
-    transform: translate(10%, 10%);
+  18% {
+    opacity: 1;
+  }
+  100% {
+    transform: translate(var(--distancia-x), calc(-46px + var(--confete-i) * 5px))
+      rotate(calc(var(--confete-i) * 41deg));
+    opacity: 0;
   }
 }
 
-.trophy-container {
-  position: relative;
-  display: inline-block;
-}
-
-.trophy-icon {
-  animation: float 2s ease-in-out infinite;
-}
-
-@keyframes float {
-  0%, 100% {
-    transform: translateY(0px);
-  }
-  50% {
-    transform: translateY(-10px);
-  }
-}
-
-.stars-container {
-  display: flex;
-  justify-content: center;
-  gap: 12px;
-  margin-top: 8px;
-}
-
-.star-icon {
-  animation: pulse 1.5s ease-in-out infinite;
-}
-
-.star-icon:nth-child(2) {
-  animation-delay: 0.3s;
-}
-
-.star-icon:nth-child(3) {
-  animation-delay: 0.6s;
-}
-
-@keyframes pulse {
-  0%, 100% {
-    transform: scale(1);
-  }
-  50% {
-    transform: scale(1.15);
+@media (prefers-reduced-motion: reduce) {
+  .confete {
+    animation: none;
   }
 }
 </style>

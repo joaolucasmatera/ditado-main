@@ -189,6 +189,7 @@ import { ref, computed, nextTick, watch, onMounted, onBeforeUnmount } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { ditadoService } from '@/services/ditadoService'
+import { marcarTentativaPerfeita } from '@/utils/comemoracaoResultado'
 
 const router = useRouter()
 const route = useRoute()
@@ -432,6 +433,7 @@ async function submeterRespostas() {
     
     // Navegar para a tela de resultado do aluno passando os dados via state
     setTimeout(() => {
+      if (resultado.nota === 100) marcarTentativaPerfeita(resultado.respostaDitadoId)
       router.push({
         path: '/resultado-aluno',
         query: { tentativa: resultado.respostaDitadoId },

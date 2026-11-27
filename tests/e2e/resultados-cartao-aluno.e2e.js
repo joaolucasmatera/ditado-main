@@ -13,6 +13,10 @@ async function run() {
       if (location.origin !== origem) return;
       localStorage.setItem('token', 'sessao-sintetica');
       localStorage.setItem('usuario', JSON.stringify({ id: 1, nome: 'Aluno de teste', tipo: 'Aluno' }));
+      window.comemoracoes = 0;
+      document.addEventListener('animationstart', evento => {
+        if (evento.target.matches('.confete:first-child')) window.comemoracoes++;
+      });
     }, origem);
 
     const turma = { id: 2, nome: 'Turma de teste' };
@@ -22,44 +26,56 @@ async function run() {
     const escritas = [];
     let consultas = 0;
     let estadoDica = 'Aguardando';
+    let nota = 60;
+    let ultimaTentativa = 12;
+
+    function resultadoFixture(tentativaId) {
+      const detalhes = [{
+        segmentoId: 7, respostaEsperada: 'chegaram', respostaFornecida: 'chegou', correto: false,
+        estadoDica,
+        dicas: estadoDica === null ? ['Quando são várias pessoas, escreva chegaram.'] : []
+      }, {
+        segmentoId: 8, respostaEsperada: 'café', respostaFornecida: 'cafe', correto: false,
+        dicas: ['A palavra café leva acento no e.']
+      }, {
+        segmentoId: 9, respostaEsperada: 'porta', respostaFornecida: 'pota', correto: false, dicas: []
+      }, {
+        segmentoId: 10, respostaEsperada: 'chave', respostaFornecida: 'x'.repeat(185), correto: false, dicas: []
+      }, {
+        segmentoId: 11, respostaEsperada: 'sino', respostaFornecida: 'sino', correto: true, dicas: []
+      }];
+      if (nota === 100) {
+        for (const detalhe of detalhes) Object.assign(detalhe, {
+          respostaFornecida: detalhe.respostaEsperada, correto: true, estadoDica: null, dicas: []
+        });
+      }
+      const acertos = detalhes.filter(detalhe => detalhe.correto).length;
+      return { respostaDitadoId: tentativaId, nota, totalLacunas: 5, acertos, erros: 5 - acertos, detalhes };
+    }
 
     await page.route('**/api/**', async route => {
       const request = route.request();
       const path = new URL(request.url()).pathname;
       if (request.method() !== 'GET') {
         escritas.push(request.method() + ' ' + path);
+        if (request.method() === 'POST' && path.endsWith('/Ditados/3/submeter')) {
+          return route.fulfill({ json: resultadoFixture(++ultimaTentativa) });
+        }
         return route.abort();
       }
       if (path.endsWith('/Alunos/meus-ditados')) return route.fulfill({ json: [feitos, novo] });
       if (path.endsWith('/Turmas/aluno/1')) return route.fulfill({ json: [turma] });
       if (path.endsWith('/Alunos/ditados/3/minhas-tentativas')) {
         if (++consultas === 1) return route.fulfill({ status: 503, json: {} });
-        return route.fulfill({ json: [{ tentativaId: 11, nota: 80 }, { tentativaId: 12, nota: 60 }] });
+        return route.fulfill({ json: [{ tentativaId: 11, nota: 80 }, { tentativaId: ultimaTentativa, nota }] });
       }
-      if (path.endsWith('/Alunos/tentativas/12/resultado')) {
-        return route.fulfill({ json: {
-          respostaDitadoId: 12,
-          nota: 60,
-          totalLacunas: 5,
-          acertos: 1,
-          erros: 4,
-          detalhes: [{
-            segmentoId: 7, respostaEsperada: 'chegaram', respostaFornecida: 'chegou', correto: false,
-            estadoDica,
-            dicas: estadoDica === null ? ['Quando são várias pessoas, escreva chegaram.'] : []
-          }, {
-            segmentoId: 8, respostaEsperada: 'café', respostaFornecida: 'cafe', correto: false,
-            dicas: ['A palavra café leva acento no e.']
-          }, {
-            segmentoId: 9, respostaEsperada: 'porta', respostaFornecida: 'pota', correto: false, dicas: []
-          }, {
-            segmentoId: 10, respostaEsperada: 'chave', respostaFornecida: 'x'.repeat(185), correto: false, dicas: []
-          }, {
-            segmentoId: 11, respostaEsperada: 'sino', respostaFornecida: 'sino', correto: true, dicas: []
-          }]
-        } });
+      const detalheTentativa = path.match(/\/Alunos\/tentativas\/(\d+)\/resultado$/);
+      if (detalheTentativa) {
+        return route.fulfill({ json: resultadoFixture(Number(detalheTentativa[1])) });
       }
-      if (path.endsWith('/Ditados/3/realizar')) return route.fulfill({ json: { titulo: feitos.titulo, segmentos: [] } });
+      if (path.endsWith('/Ditados/3/realizar')) {
+        return route.fulfill({ json: { titulo: feitos.titulo, segmentos: [{ segmentoId: 7, tipo: 'Lacuna' }] } });
+      }
       return route.fulfill({ json: [] });
     });
 
@@ -118,6 +134,72 @@ async function run() {
     await expect(page).toHaveURL(baseUrl + '/realizar-ditado/3');
     assert.deepEqual(escritas, []);
     console.log('PASS: Resultados no painel e na turma, última tentativa, dicas e estados sem texto técnico, tela móvel sem overflow, erro recuperável e ação Tentar novamente.');
+
+    const incentivoBaixo = 'Todo mundo erra de vez em quando. O importante é não desistir!';
+    const incentivoMedio = 'Uau, você é esperto, hein? Ainda precisa estudar mais.';
+    const incentivoAlto = 'Nossa, mas foi quase! Mais uma tentativa e você consegue!';
+    const incentivoPerfeito = 'Incrível! Você deve ser um gênio do português!';
+    const confetes = page.locator('.confetes-nota');
+    const totalComemoracoes = () => page.evaluate(() => window.comemoracoes);
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    for (const [pontuacao, estrelas, incentivo] of [
+      [0, 1, incentivoBaixo], [39.99, 1, incentivoBaixo],
+      [40, 2, incentivoMedio], [70, 2, incentivoMedio],
+      [70.01, 2, incentivoAlto], [99.99, 2, incentivoAlto], [100, 3, incentivoPerfeito]
+    ]) {
+      nota = pontuacao;
+      await page.goto(baseUrl + '/resultado-aluno?tentativa=12');
+      const imagem = page.getByRole('img', { name: `${estrelas} de 3 estrelas` });
+      await expect(imagem).toBeVisible();
+      await expect(imagem.locator('.mdi-star')).toHaveCount(estrelas);
+      await expect(imagem.locator('.mdi-star-outline')).toHaveCount(3 - estrelas);
+      await expect(page.getByText(`${pontuacao}%`, { exact: true })).toBeVisible();
+      await expect(page.getByText(incentivo, { exact: true })).toBeVisible();
+      await expect(confetes).toHaveCount(0);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    }
+
+    async function concluirDitado(pontuacao) {
+      nota = pontuacao;
+      await page.goto(baseUrl + '/realizar-ditado/3');
+      await page.locator('.lacuna-input').fill('chegaram');
+      await page.getByRole('button', { name: 'Submeter respostas' }).click();
+      await expect(page.getByText('Ditado Concluído!', { exact: true })).toBeVisible();
+      await expect(page).toHaveURL(baseUrl + '/resultado-aluno?tentativa=' + ultimaTentativa);
+    }
+
+    await concluirDitado(99.99);
+    await expect(confetes).toHaveCount(0);
+    assert.equal(await totalComemoracoes(), 0);
+
+    await concluirDitado(100);
+    await expect.poll(totalComemoracoes).toBe(1);
+    await expect(confetes).toHaveCount(0);
+    await page.goBack();
+    await expect(page).toHaveURL(baseUrl + '/realizar-ditado/3');
+    await page.goForward();
+    await expect(page.getByRole('img', { name: '3 de 3 estrelas' })).toBeVisible();
+    await expect(confetes).toHaveCount(0);
+    assert.equal(await totalComemoracoes(), 1);
+
+    await page.getByRole('button', { name: 'Voltar para Meus Ditados' }).click();
+    await resultados.click();
+    await expect(page.getByRole('img', { name: '3 de 3 estrelas' })).toBeVisible();
+    await expect(confetes).toHaveCount(0);
+    assert.equal(await totalComemoracoes(), 1);
+    await page.reload();
+    await expect(page.getByText(incentivoPerfeito, { exact: true })).toBeVisible();
+    await expect(confetes).toHaveCount(0);
+    assert.equal(await totalComemoracoes(), 0);
+
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await concluirDitado(100);
+    await expect(page.getByRole('img', { name: '3 de 3 estrelas' })).toBeVisible();
+    await expect(confetes).toHaveCount(0);
+    assert.equal(await totalComemoracoes(), 0);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    console.log('PASS: limites 40/70/100, três estrelas acessíveis, frases, confete único e movimento reduzido.');
   } finally {
     await browser.close();
   }
