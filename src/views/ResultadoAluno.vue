@@ -18,7 +18,29 @@
               :model-value="resultado.respostaDitadoId" :items="opcoesTentativa"
               :loading="carregando || carregandoHistorico" :readonly="carregando || carregandoHistorico"
               label="Tentativa" variant="outlined" density="comfortable" hide-details="auto"
-              class="seletor-tentativa mb-4" @update:model-value="selecionarTentativa" />
+              class="seletor-tentativa mb-4" @update:model-value="selecionarTentativa">
+              <template #selection="{ item }">
+                <span v-if="item.raw.estrelas != null" class="tentativa-selecionada">
+                  {{ item.title }}
+                  <span class="estrelas-seletor" role="img" :aria-label="`${item.raw.estrelas} de 3 estrelas`">
+                    <v-icon v-for="i in 3" :key="i" size="17" aria-hidden="true"
+                      :class="{ 'estrela-seletor-ganha': i <= item.raw.estrelas }"
+                      :icon="i <= item.raw.estrelas ? 'mdi-star' : 'mdi-star-outline'" />
+                  </span>
+                </span>
+              </template>
+              <template #item="{ props, item }">
+                <v-list-item v-bind="props" role="option">
+                  <template #append>
+                    <span class="estrelas-seletor" role="img" :aria-label="`${item.raw.estrelas} de 3 estrelas`">
+                      <v-icon v-for="i in 3" :key="i" size="17" aria-hidden="true"
+                        :class="{ 'estrela-seletor-ganha': i <= item.raw.estrelas }"
+                        :icon="i <= item.raw.estrelas ? 'mdi-star' : 'mdi-star-outline'" />
+                    </span>
+                  </template>
+                </v-list-item>
+              </template>
+            </v-select>
             <p v-else-if="falhaHistorico" class="text-body-2 mb-4" role="status">
               Não foi possível carregar as outras tentativas.
             </p>
@@ -123,18 +145,20 @@ const carregandoHistorico = ref(false);
 const falhaHistorico = ref(false);
 const comemorar = ref(false);
 const faltamPalavras = computed(() => resultado.value.totalLacunas - resultado.value.acertos);
-const dataTentativa = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
 const notaTentativa = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 2 });
 const opcoesTentativa = computed(() => tentativas.value.map((tentativa, indice) => ({
-  title: `Tentativa ${indice + 1} · ${dataTentativa.format(new Date(tentativa.dataRealizacao))} · ${notaTentativa.format(tentativa.nota)}%`,
+  title: `Tentativa ${indice + 1} · ${notaTentativa.format(tentativa.nota)}%`,
   value: tentativa.tentativaId,
+  estrelas: estrelasPorNota(tentativa.nota),
 })).reverse());
 
-const estrelas = computed(() => {
-  const nota = resultado.value.nota;
+function estrelasPorNota(nota) {
+  if (nota === 0) return 0;
   if (nota === 100) return 3;
   return nota < 40 ? 1 : 2;
-});
+}
+
+const estrelas = computed(() => estrelasPorNota(resultado.value.nota));
 
 const incentivo = computed(() => {
   const nota = resultado.value.nota;
@@ -278,6 +302,24 @@ function mostrarSnackbar(mensagem, cor = 'info') {
 
 .seletor-tentativa {
   max-width: 30rem;
+}
+
+.tentativa-selecionada {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.2rem 0.6rem;
+}
+
+.estrelas-seletor {
+  display: inline-flex;
+  flex-shrink: 0;
+  gap: 0.1rem;
+  color: rgb(var(--v-theme-primary));
+}
+
+.estrela-seletor-ganha {
+  color: color-mix(in srgb, rgb(var(--v-theme-warning)) 66%, rgb(var(--v-theme-primary)));
 }
 
 .painel-estrelas {

@@ -48,6 +48,8 @@ async function run() {
         for (const detalhe of detalhes) Object.assign(detalhe, {
           respostaFornecida: detalhe.respostaEsperada, correto: true, estadoDica: null, dicas: []
         });
+      } else if (nota === 0) {
+        Object.assign(detalhes[4], { respostaFornecida: 'sinu', correto: false });
       }
       const acertos = detalhes.filter(detalhe => detalhe.correto).length;
       if (tentativaId === 11) detalhes[0].respostaFornecida = 'chegarão';
@@ -131,7 +133,10 @@ async function run() {
     const selecao = page.locator('.seletor-tentativa .v-select__selection');
     await expect(selecao).toContainText('Tentativa 2');
     await seletor.press('ArrowDown');
-    await page.getByRole('option', { name: /Tentativa 1.*26\/11\/2026.*80%/ }).click();
+    const anterior = page.getByRole('option', { name: /Tentativa 1 · 80%/ });
+    await expect(anterior).not.toContainText('26/11/2026');
+    await expect(anterior.getByRole('img', { name: '2 de 3 estrelas' })).toBeVisible();
+    await anterior.click();
     await expect(page).toHaveURL(baseUrl + '/resultado-aluno?tentativa=11');
     await expect(selecao).toContainText('Tentativa 1');
     await expect(page.getByText('80%', { exact: true })).toBeVisible();
@@ -161,22 +166,22 @@ async function run() {
     const totalComemoracoes = () => page.evaluate(() => window.comemoracoes);
     await page.emulateMedia({ reducedMotion: 'no-preference' });
     for (const [pontuacao, estrelas, incentivo] of [
-      [0, 1, incentivoBaixo], [39.99, 1, incentivoBaixo],
+      [0, 0, incentivoBaixo], [39.99, 1, incentivoBaixo],
       [40, 2, incentivoMedio], [70, 2, incentivoMedio],
       [70.01, 2, incentivoAlto], [99.99, 2, incentivoAlto], [100, 3, incentivoPerfeito]
     ]) {
       nota = pontuacao;
       await page.goto(baseUrl + '/resultado-aluno?tentativa=12');
-      const imagem = page.getByRole('img', { name: `${estrelas} de 3 estrelas` });
+      const imagem = page.locator('.painel-estrelas').getByRole('img', { name: `${estrelas} de 3 estrelas` });
       await expect(imagem).toBeVisible();
       await expect(imagem.locator('.estrela-nota')).toHaveCount(3);
       await expect(imagem.locator('.estrela-preenchida')).toHaveCount(estrelas);
       await expect(page.getByText(`${pontuacao}%`, { exact: true })).toBeVisible();
       const frase = page.getByRole('heading', { name: incentivo, exact: true });
-      const progresso = page.getByText(pontuacao === 100 ? '5 de 5 palavras certas, incrível!' : '1 de 5 palavras certas!', { exact: true });
+      const progresso = page.getByText(pontuacao === 100 ? '5 de 5 palavras certas, incrível!' : `${pontuacao === 0 ? 0 : 1} de 5 palavras certas!`, { exact: true });
       await expect(frase).toBeVisible();
       await expect(progresso).toBeVisible();
-      await expect(page.getByText('Faltam 4 palavras para a terceira estrela.', { exact: true }))
+      await expect(page.getByText(`Faltam ${pontuacao === 0 ? 5 : 4} palavras para a terceira estrela.`, { exact: true }))
         .toHaveCount(pontuacao <= 70 ? 1 : 0);
       const caixas = await Promise.all([frase.boundingBox(), imagem.boundingBox(), progresso.boundingBox()]);
       expect(caixas[0].y + caixas[0].height).toBeLessThanOrEqual(caixas[1].y);
@@ -204,13 +209,13 @@ async function run() {
     await page.goBack();
     await expect(page).toHaveURL(baseUrl + '/realizar-ditado/3');
     await page.goForward();
-    await expect(page.getByRole('img', { name: '3 de 3 estrelas' })).toBeVisible();
+    await expect(page.locator('.painel-estrelas').getByRole('img', { name: '3 de 3 estrelas' })).toBeVisible();
     await expect(confetes).toHaveCount(0);
     assert.equal(await totalComemoracoes(), 1);
 
     await page.getByRole('button', { name: 'Voltar para Meus Ditados' }).click();
     await resultados.click();
-    await expect(page.getByRole('img', { name: '3 de 3 estrelas' })).toBeVisible();
+    await expect(page.locator('.painel-estrelas').getByRole('img', { name: '3 de 3 estrelas' })).toBeVisible();
     await expect(confetes).toHaveCount(0);
     assert.equal(await totalComemoracoes(), 1);
     await page.reload();
@@ -221,7 +226,7 @@ async function run() {
     await page.setViewportSize({ width: 1280, height: 900 });
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await concluirDitado(100);
-    await expect(page.getByRole('img', { name: '3 de 3 estrelas' })).toBeVisible();
+    await expect(page.locator('.painel-estrelas').getByRole('img', { name: '3 de 3 estrelas' })).toBeVisible();
     await expect(confetes).toHaveCount(0);
     assert.equal(await totalComemoracoes(), 0);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);

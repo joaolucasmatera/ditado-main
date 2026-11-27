@@ -4,7 +4,8 @@ O cartão **Ditado Concluído** mostra a frase de incentivo acima das três estr
 
 | Nota | Estrelas preenchidas |
 | --- | --- |
-| Abaixo de 40% | 1 |
+| 0% | 0 |
+| Acima de 0% e abaixo de 40% | 1 |
 | De 40% a 70%, inclusive | 2 |
 | Acima de 70% e abaixo de 100% | 2, com outra frase de incentivo |
 | 100% | 3 |
@@ -31,7 +32,8 @@ Arquivos principais: `src/views/ResultadoAluno.vue`, `src/views/RealizarDitado.v
 
 ## Seleção de tentativa
 
-- O seletor **Tentativa** fica acima do painel de estrelas. Cada opção mostra o número da tentativa, a data e hora e a nota. A lista começa pela mais recente e mantém a numeração cronológica.
+- O seletor **Tentativa** fica acima do painel de estrelas. Cada opção mostra número, nota e a quantidade de estrelas com ícones. A lista começa pela mais recente e mantém a numeração cronológica.
 - Trocar a seleção atualiza a nota, as estrelas, as respostas e as dicas. O endereço continua identificando a tentativa exibida e preserva a navegação pelo histórico do navegador.
 - A API agora inclui `ditadoId` no resultado do aluno para abrir o seletor até em links que contêm apenas o ID da tentativa. A lista e o detalhe aplicam o mesmo escopo de acesso, incluindo as tentativas legadas acessíveis.
 - O build e o E2E do resultado passaram no preview isolado, com troca de nota e respostas entre tentativas, retorno pelo histórico do navegador e preservação da celebração na nova tentativa perfeita.
+- A revisão cobriu zero acertos com três contornos vazios e o mesmo texto de incentivo da faixa abaixo de 40%. O teste também verifica que o menu mostra as estrelas da opção e omite a data, mesmo quando ela chega pela API.
