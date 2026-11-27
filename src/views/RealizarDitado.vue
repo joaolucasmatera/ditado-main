@@ -8,14 +8,9 @@
           <span class="text-h6 font-weight-bold">Sessão de Ditado • Aluno</span>
         </div>
 
-        <div class="d-flex align-center gap-4">
-          <v-btn variant="text" class="text-none">Perfis</v-btn>
-          <v-btn variant="text" class="text-none">Sessões</v-btn>
-          <v-btn variant="text" class="text-none">Resultados</v-btn>
-          <v-btn variant="text" prepend-icon="mdi-exit-to-app" color="error" class="text-none" @click="sairDitado">
-            Sair
-          </v-btn>
-        </div>
+        <v-btn variant="text" prepend-icon="mdi-exit-to-app" color="error" class="text-none" @click="sairDitado">
+          Sair
+        </v-btn>
       </v-container>
     </v-app-bar>
 
@@ -42,10 +37,6 @@
                   <v-icon size="20">mdi-account</v-icon>
                 </v-avatar>
                 {{ authStore.usuario?.nome?.split(' ')[0] }} • {{ turma || '-' }}
-              </v-chip>
-              <v-chip color="info" size="default" variant="flat">
-                <v-icon start>mdi-clock-outline</v-icon>
-                Tempo estimado {{ tempoEstimado || '5-7' }} min
               </v-chip>
             </div>
           </div>
@@ -233,7 +224,6 @@ const dialogSair = ref(false)
 
 // Campos opcionais (ainda não implementados no backend)
 const turma = ref('')
-const tempoEstimado = ref('')
 
 const snackbar = ref({
   show: false,

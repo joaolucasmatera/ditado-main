@@ -60,6 +60,11 @@ async function run() {
 
     await page.goto(baseUrl + '/realizar-ditado/3');
     await expect(page.getByRole('heading', { name: 'Ouça o ditado' })).toBeVisible();
+    const cabecalho = page.locator('.realizar-ditado .v-app-bar');
+    const sair = cabecalho.getByRole('button', { name: 'Sair', exact: true });
+    await expect(sair).toBeVisible();
+    await expect(cabecalho.getByRole('button', { name: /^(Perfis|Sessões|Resultados)$/ })).toHaveCount(0);
+    await expect(page.getByText(/Tempo estimado/)).toHaveCount(0);
     await expect(botao).toHaveAccessibleName('Ouvir');
     const acaoMobile = await botao.boundingBox();
     const velocidadeMobile = await gatilho.boundingBox();
@@ -205,6 +210,12 @@ async function run() {
     await expect(page.getByRole('alert').filter({ hasText: 'Não foi possível tocar o áudio.' })).toBeVisible();
     await botao.press('Enter');
     await expect(botao).toHaveAccessibleName('Pausar');
+    await expect(lacuna).toHaveValue('Minha resposta');
+    await sair.press('Enter');
+    const confirmacao = page.getByRole('dialog').filter({ hasText: 'Confirmar Saída' });
+    await expect(confirmacao).toBeVisible();
+    await confirmacao.getByRole('button', { name: 'Cancelar' }).click();
+    await expect(confirmacao).toBeHidden();
     await expect(lacuna).toHaveValue('Minha resposta');
 
     console.log('PASS: 390 px e desktop, popover e movimento reduzido, velocidades por arraste e teclado, posição, pausa, repetição, espera, ausência e recuperação.');
