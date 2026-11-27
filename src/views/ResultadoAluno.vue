@@ -1,6 +1,6 @@
 <template>
   <v-container>
-    <div v-if="carregando" class="text-center py-12">
+    <div v-if="carregando && !resultado" class="text-center py-12">
       <v-progress-circular indeterminate color="primary" size="64"></v-progress-circular>
       <p class="text-grey mt-4">Carregando resultado...</p>
     </div>
@@ -14,6 +14,14 @@
             <span class="text-h5 font-weight-bold">Ditado Concluído!</span>
           </v-card-title>
           <v-card-text class="resumo-resultado">
+            <v-select v-if="tentativas.length || carregandoHistorico"
+              :model-value="resultado.respostaDitadoId" :items="opcoesTentativa"
+              :loading="carregando || carregandoHistorico" :readonly="carregando || carregandoHistorico"
+              label="Tentativa" variant="outlined" density="comfortable" hide-details="auto"
+              class="seletor-tentativa mb-4" @update:model-value="selecionarTentativa" />
+            <p v-else-if="falhaHistorico" class="text-body-2 mb-4" role="status">
+              Não foi possível carregar as outras tentativas.
+            </p>
             <div class="painel-estrelas">
               <h2 class="incentivo-resultado">{{ incentivo }}</h2>
               <div class="estrelas-nota" role="img" :aria-label="`${estrelas} de 3 estrelas`">
@@ -101,7 +109,7 @@
 </template>
 
 <script setup>
-import { computed, ref, onMounted } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { ditadoService } from '@/services/ditadoService';
 import { consumirTentativaPerfeita } from '@/utils/comemoracaoResultado';
@@ -110,8 +118,17 @@ const route = useRoute();
 const router = useRouter();
 const resultado = ref(null);
 const carregando = ref(true);
+const tentativas = ref([]);
+const carregandoHistorico = ref(false);
+const falhaHistorico = ref(false);
 const comemorar = ref(false);
 const faltamPalavras = computed(() => resultado.value.totalLacunas - resultado.value.acertos);
+const dataTentativa = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
+const notaTentativa = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 2 });
+const opcoesTentativa = computed(() => tentativas.value.map((tentativa, indice) => ({
+  title: `Tentativa ${indice + 1} · ${dataTentativa.format(new Date(tentativa.dataRealizacao))} · ${notaTentativa.format(tentativa.nota)}%`,
+  value: tentativa.tentativaId,
+})).reverse());
 
 const estrelas = computed(() => {
   const nota = resultado.value.nota;
@@ -139,22 +156,61 @@ const snackbar = ref({
   color: 'info',
 });
 
-onMounted(async () => {
-  const tentativa = route.query.tentativa;
+watch(() => route.query.tentativa, async (tentativa, _, onCleanup) => {
+  let ativa = true;
+  onCleanup(() => { ativa = false; });
+
   const tentativaPerfeita = consumirTentativaPerfeita(tentativa);
+  const anterior = resultado.value?.respostaDitadoId;
+  comemorar.value = false;
+  if (anterior != null && tentativa === String(anterior)) {
+    carregando.value = false;
+    return;
+  }
+
+  carregando.value = true;
   try {
-    resultado.value = tentativa
-      ? await ditadoService.obterMeuResultado(tentativa)
+    const novoResultado = tentativa != null
+      ? await ditadoService.obterMeuResultado(Number(tentativa))
       : window.history.state?.resultado;
-    if (!resultado.value) mostrarSnackbar('Resultado indisponível.', 'error');
-    comemorar.value = tentativaPerfeita && resultado.value?.nota === 100 &&
+    if (!ativa) return;
+    if (!novoResultado) throw new Error('Resultado indisponível.');
+    resultado.value = novoResultado;
+    comemorar.value = tentativaPerfeita && novoResultado.nota === 100 &&
       !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   } catch {
+    if (!ativa) return;
     mostrarSnackbar('Resultado indisponível.', 'error');
+    if (anterior != null) {
+      await router.replace({ query: { ...route.query, tentativa: anterior } });
+    }
   } finally {
-    carregando.value = false;
+    if (ativa) carregando.value = false;
+  }
+}, { immediate: true });
+
+watch(() => resultado.value?.ditadoId, async (ditadoId, _, onCleanup) => {
+  tentativas.value = [];
+  falhaHistorico.value = false;
+  if (!ditadoId) return;
+
+  let ativa = true;
+  onCleanup(() => { ativa = false; });
+  carregandoHistorico.value = true;
+  try {
+    const historico = await ditadoService.listarMinhasTentativas(ditadoId);
+    if (ativa) tentativas.value = historico;
+  } catch {
+    if (ativa) falhaHistorico.value = true;
+  } finally {
+    if (ativa) carregandoHistorico.value = false;
   }
 });
+
+function selecionarTentativa(tentativa) {
+  if (tentativa === resultado.value?.respostaDitadoId) return;
+  return router.push({ query: { ...route.query, tentativa } });
+}
 
 function voltarParaDitados() {
   router.push('/aluno');
@@ -218,6 +274,10 @@ function mostrarSnackbar(mensagem, cor = 'info') {
 
 .titulo-resultado {
   white-space: normal;
+}
+
+.seletor-tentativa {
+  max-width: 30rem;
 }
 
 .painel-estrelas {

@@ -50,7 +50,9 @@ async function run() {
         });
       }
       const acertos = detalhes.filter(detalhe => detalhe.correto).length;
-      return { respostaDitadoId: tentativaId, nota, totalLacunas: 5, acertos, erros: 5 - acertos, detalhes };
+      if (tentativaId === 11) detalhes[0].respostaFornecida = 'chegarão';
+      return { respostaDitadoId: tentativaId, ditadoId: 3, nota: tentativaId === 11 ? 80 : nota,
+        totalLacunas: 5, acertos, erros: 5 - acertos, detalhes };
     }
 
     await page.route('**/api/**', async route => {
@@ -67,7 +69,10 @@ async function run() {
       if (path.endsWith('/Turmas/aluno/1')) return route.fulfill({ json: [turma] });
       if (path.endsWith('/Alunos/ditados/3/minhas-tentativas')) {
         if (++consultas === 1) return route.fulfill({ status: 503, json: {} });
-        return route.fulfill({ json: [{ tentativaId: 11, nota: 80 }, { tentativaId: ultimaTentativa, nota }] });
+        return route.fulfill({ json: [
+          { tentativaId: 11, nota: 80, dataRealizacao: '2026-11-26T12:00:00Z' },
+          { tentativaId: ultimaTentativa, nota, dataRealizacao: '2026-11-27T12:00:00Z' }
+        ] });
       }
       const detalheTentativa = path.match(/\/Alunos\/tentativas\/(\d+)\/resultado$/);
       if (detalheTentativa) {
@@ -122,6 +127,19 @@ async function run() {
     await expect(palavras.filter({ hasText: 'porta' })).toContainText('Leia a resposta certa e tente escrever de novo.');
     await expect(palavras.filter({ hasText: 'sino' })).toContainText('Você acertou!');
     await expect(page.getByText(/Categoria:|Correção IA|Correção tradicional|Modelo:/)).toHaveCount(0);
+    const seletor = page.getByRole('combobox', { name: 'Tentativa', exact: true });
+    const selecao = page.locator('.seletor-tentativa .v-select__selection');
+    await expect(selecao).toContainText('Tentativa 2');
+    await seletor.press('ArrowDown');
+    await page.getByRole('option', { name: /Tentativa 1.*26\/11\/2026.*80%/ }).click();
+    await expect(page).toHaveURL(baseUrl + '/resultado-aluno?tentativa=11');
+    await expect(selecao).toContainText('Tentativa 1');
+    await expect(page.getByText('80%', { exact: true })).toBeVisible();
+    await expect(chegou).toContainText('chegarão');
+    await page.goBack();
+    await expect(page).toHaveURL(baseUrl + '/resultado-aluno?tentativa=12');
+    await expect(selecao).toContainText('Tentativa 2');
+    await expect(page.getByText('60%', { exact: true })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     assert.deepEqual(navegacoes, [baseUrl + '/aluno']);
 

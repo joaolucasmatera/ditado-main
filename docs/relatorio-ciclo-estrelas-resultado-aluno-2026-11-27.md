@@ -28,3 +28,10 @@ Arquivos principais: `src/views/ResultadoAluno.vue`, `src/views/RealizarDitado.v
 - O progresso em palavras aparece em todas as faixas. Até 70%, o painel também informa quantas palavras faltam para a terceira estrela.
 - O preview da revisão usa a porta 5193. O E2E focal confirma a ordem do conteúdo, as faixas e a regra de exibição do confete. O cartão foi conferido em 390 e 1440 px.
 - As medições de contraste com Charles Color Analysis deram 9,34:1 para o texto sobre o tom mais escuro do painel e 4,0:1 para o contorno da estrela vazia. Os indicadores de acertos e erros ficaram acima de 5:1 sobre o branco.
+
+## Seleção de tentativa
+
+- O seletor **Tentativa** fica acima do painel de estrelas. Cada opção mostra o número da tentativa, a data e hora e a nota. A lista começa pela mais recente e mantém a numeração cronológica.
+- Trocar a seleção atualiza a nota, as estrelas, as respostas e as dicas. O endereço continua identificando a tentativa exibida e preserva a navegação pelo histórico do navegador.
+- A API agora inclui `ditadoId` no resultado do aluno para abrir o seletor até em links que contêm apenas o ID da tentativa. A lista e o detalhe aplicam o mesmo escopo de acesso, incluindo as tentativas legadas acessíveis.
+- O build e o E2E do resultado passaram no preview isolado, com troca de nota e respostas entre tentativas, retorno pelo histórico do navegador e preservação da celebração na nova tentativa perfeita.
