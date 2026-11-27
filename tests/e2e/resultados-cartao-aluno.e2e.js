@@ -135,10 +135,10 @@ async function run() {
     assert.deepEqual(escritas, []);
     console.log('PASS: Resultados no painel e na turma, última tentativa, dicas e estados sem texto técnico, tela móvel sem overflow, erro recuperável e ação Tentar novamente.');
 
-    const incentivoBaixo = 'Todo mundo erra de vez em quando. O importante é não desistir!';
-    const incentivoMedio = 'Uau, você é esperto, hein? Ainda precisa estudar mais.';
+    const incentivoBaixo = 'Todo mundo erra de vez em quando, o importante é não desistir!';
+    const incentivoMedio = 'Uau, você é esperto, hein? Mas ainda precisa estudar mais.';
     const incentivoAlto = 'Nossa, mas foi quase! Mais uma tentativa e você consegue!';
-    const incentivoPerfeito = 'Incrível! Você deve ser um gênio do português!';
+    const incentivoPerfeito = 'UAU! Você acertou tudo, deve ser um gênio do português!';
     const confetes = page.locator('.confetes-nota');
     const totalComemoracoes = () => page.evaluate(() => window.comemoracoes);
     await page.emulateMedia({ reducedMotion: 'no-preference' });
@@ -151,10 +151,18 @@ async function run() {
       await page.goto(baseUrl + '/resultado-aluno?tentativa=12');
       const imagem = page.getByRole('img', { name: `${estrelas} de 3 estrelas` });
       await expect(imagem).toBeVisible();
-      await expect(imagem.locator('.mdi-star')).toHaveCount(estrelas);
-      await expect(imagem.locator('.mdi-star-outline')).toHaveCount(3 - estrelas);
+      await expect(imagem.locator('.estrela-nota')).toHaveCount(3);
+      await expect(imagem.locator('.estrela-preenchida')).toHaveCount(estrelas);
       await expect(page.getByText(`${pontuacao}%`, { exact: true })).toBeVisible();
-      await expect(page.getByText(incentivo, { exact: true })).toBeVisible();
+      const frase = page.getByRole('heading', { name: incentivo, exact: true });
+      const progresso = page.getByText(pontuacao === 100 ? '5 de 5 palavras certas, incrível!' : '1 de 5 palavras certas!', { exact: true });
+      await expect(frase).toBeVisible();
+      await expect(progresso).toBeVisible();
+      await expect(page.getByText('Faltam 4 palavras para a terceira estrela.', { exact: true }))
+        .toHaveCount(pontuacao <= 70 ? 1 : 0);
+      const caixas = await Promise.all([frase.boundingBox(), imagem.boundingBox(), progresso.boundingBox()]);
+      expect(caixas[0].y + caixas[0].height).toBeLessThanOrEqual(caixas[1].y);
+      expect(caixas[1].y + caixas[1].height).toBeLessThanOrEqual(caixas[2].y);
       await expect(confetes).toHaveCount(0);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     }

@@ -9,50 +9,35 @@
       <v-col cols="12">
         <!-- Resumo do Resultado -->
         <v-card elevation="1" class="mb-6">
-          <v-card-title class="pa-6 d-flex align-center border-b bg-success-lighten-5">
+          <v-card-title class="titulo-resultado d-flex align-center border-b">
             <v-icon class="mr-3" color="success" size="large">mdi-check-circle</v-icon>
             <span class="text-h5 font-weight-bold">Ditado Concluído!</span>
           </v-card-title>
-          <v-card-text class="pa-6">
-            <v-row>
-              <v-col cols="12" md="3">
-                <v-list-item>
-                  <v-list-item-subtitle class="text-caption">Sua Nota</v-list-item-subtitle>
-                  <div class="d-flex align-center flex-wrap ga-2">
-                    <span class="text-h4 font-weight-bold">{{ resultado.nota }}%</span>
-                    <span class="estrelas-nota" role="img" :aria-label="`${estrelas} de 3 estrelas`">
-                      <v-icon v-for="i in 3" :key="i" size="20" aria-hidden="true"
-                        :class="{ 'estrela-preenchida': i <= estrelas }"
-                        :icon="i <= estrelas ? 'mdi-star' : 'mdi-star-outline'" />
-                    </span>
-                  </div>
-                </v-list-item>
-              </v-col>
-              <v-col cols="12" md="3">
-                <v-list-item>
-                  <v-list-item-subtitle>Total de Palavras</v-list-item-subtitle>
-                  <v-list-item-title class="text-h6">{{ resultado.totalLacunas }}</v-list-item-title>
-                </v-list-item>
-              </v-col>
-              <v-col cols="12" md="3">
-                <v-list-item>
-                  <v-list-item-subtitle>Acertos</v-list-item-subtitle>
-                  <v-list-item-title class="text-h6 text-success">{{ resultado.acertos }}</v-list-item-title>
-                </v-list-item>
-              </v-col>
-              <v-col cols="12" md="3">
-                <v-list-item>
-                  <v-list-item-subtitle>Erros</v-list-item-subtitle>
-                  <v-list-item-title class="text-h6 text-error">{{ resultado.erros }}</v-list-item-title>
-                </v-list-item>
-              </v-col>
-            </v-row>
-            <p class="text-body-1 font-weight-medium px-4 mt-4 mb-0">{{ incentivo }}</p>
+          <v-card-text class="resumo-resultado">
+            <div class="painel-estrelas">
+              <h2 class="incentivo-resultado">{{ incentivo }}</h2>
+              <div class="estrelas-nota" role="img" :aria-label="`${estrelas} de 3 estrelas`">
+                <span v-for="i in 3" :key="i" class="estrela-nota" aria-hidden="true"
+                  :class="{ 'estrela-preenchida': i <= estrelas }"></span>
+              </div>
+              <p class="progresso-resultado">
+                {{ resultado.acertos }} de {{ resultado.totalLacunas }}
+                {{ resultado.totalLacunas === 1 ? 'palavra certa' : 'palavras certas' }}{{ resultado.nota === 100 ? ', incrível!' : '!' }}
+              </p>
+              <p v-if="resultado.nota <= 70 && faltamPalavras > 0" class="proximo-objetivo">
+                {{ faltamPalavras === 1 ? 'Falta 1 palavra' : `Faltam ${faltamPalavras} palavras` }} para a terceira estrela.
+              </p>
+              <div v-if="comemorar" class="confetes-nota" aria-hidden="true"
+                @animationend="comemorar = false" @animationcancel="comemorar = false">
+                <span v-for="i in 12" :key="i" class="confete" :style="{ '--confete-i': i }"></span>
+              </div>
+            </div>
+            <dl class="metricas-resultado">
+              <div><dt>Nota</dt><dd>{{ resultado.nota }}%</dd></div>
+              <div><dt>Acertos</dt><dd class="metrica-acertos">{{ resultado.acertos }}</dd></div>
+              <div><dt>Erros</dt><dd class="metrica-erros">{{ resultado.erros }}</dd></div>
+            </dl>
           </v-card-text>
-          <div v-if="comemorar" class="confetes-nota" aria-hidden="true"
-            @animationend="comemorar = false" @animationcancel="comemorar = false">
-            <span v-for="i in 8" :key="i" class="confete" :style="{ '--confete-i': i }"></span>
-          </div>
         </v-card>
 
         <!-- Respostas e dicas -->
@@ -126,6 +111,7 @@ const router = useRouter();
 const resultado = ref(null);
 const carregando = ref(true);
 const comemorar = ref(false);
+const faltamPalavras = computed(() => resultado.value.totalLacunas - resultado.value.acertos);
 
 const estrelas = computed(() => {
   const nota = resultado.value.nota;
@@ -135,10 +121,10 @@ const estrelas = computed(() => {
 
 const incentivo = computed(() => {
   const nota = resultado.value.nota;
-  if (nota === 100) return 'Incrível! Você deve ser um gênio do português!';
+  if (nota === 100) return 'UAU! Você acertou tudo, deve ser um gênio do português!';
   if (nota > 70) return 'Nossa, mas foi quase! Mais uma tentativa e você consegue!';
-  if (nota >= 40) return 'Uau, você é esperto, hein? Ainda precisa estudar mais.';
-  return 'Todo mundo erra de vez em quando. O importante é não desistir!';
+  if (nota >= 40) return 'Uau, você é esperto, hein? Mas ainda precisa estudar mais.';
+  return 'Todo mundo erra de vez em quando, o importante é não desistir!';
 });
 
 const estadosDica = {
@@ -225,41 +211,189 @@ function mostrarSnackbar(mensagem, cor = 'info') {
   border-bottom: 1px solid #e0e0e0;
 }
 
+.titulo-resultado,
+.resumo-resultado {
+  padding: clamp(1rem, 3vw, 2rem);
+}
+
+.titulo-resultado {
+  white-space: normal;
+}
+
+.painel-estrelas {
+  --azul: rgb(var(--v-theme-accent));
+  --marinho: rgb(var(--v-theme-primary));
+  --ouro: rgb(var(--v-theme-warning));
+  --estrela-forma: polygon(50% 0%, 66% 33%, 100% 38%, 75% 63%, 81% 98%, 50% 81%, 19% 98%, 25% 63%, 0% 38%, 34% 33%);
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  border-radius: 18px;
+  padding: clamp(1.35rem, 3vw, 2.2rem) clamp(0.85rem, 4vw, 2rem);
+  text-align: center;
+  color: var(--marinho);
+  background: radial-gradient(ellipse at center, #f8fcff, color-mix(in srgb, var(--azul) 16%, white));
+}
+
+@supports (clip-path: shape(from 0 0, line to 100% 100%, close)) {
+  .painel-estrelas {
+    --estrela-forma: shape(from 44% 9%, curve to 56% 9% with 47% 2% / 53% 2%,
+      line to 67% 31%, curve to 72% 35% with 68% 33% / 70% 34%,
+      line to 93% 39%, curve to 97% 51% with 100% 40% / 102% 46%,
+      line to 80% 67%, curve to 79% 73% with 78% 69% / 78% 71%,
+      line to 82% 91%, curve to 73% 98% with 84% 98% / 79% 101%,
+      line to 53% 88%, curve to 47% 88% with 51% 87% / 49% 87%,
+      line to 27% 98%, curve to 18% 91% with 21% 101% / 16% 98%,
+      line to 21% 73%, curve to 20% 67% with 22% 71% / 22% 69%,
+      line to 3% 51%, curve to 7% 39% with -2% 46% / 0% 40%,
+      line to 28% 35%, curve to 33% 31% with 30% 34% / 32% 33%, close);
+  }
+}
+
+.painel-estrelas::before,
+.painel-estrelas::after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  bottom: 0;
+  width: min(26%, 220px);
+  height: clamp(28px, 5vw, 54px);
+  background:
+    radial-gradient(ellipse at 29% 139%, #e0f1fb 52%, transparent 53%),
+    radial-gradient(ellipse at 57% 120%, #d7ebfa 49%, transparent 50%),
+    radial-gradient(ellipse at 0 100%, #cde7f8 57%, transparent 58%);
+}
+
+.painel-estrelas::before { left: 0; }
+.painel-estrelas::after { right: 0; transform: scaleX(-1); }
+
+.incentivo-resultado {
+  max-width: 29ch;
+  margin: 0 auto;
+  font-family: 'Trebuchet MS', sans-serif;
+  font-size: clamp(1.2rem, 3vw, 2.55rem);
+  font-weight: 800;
+  line-height: 1.12;
+  letter-spacing: -0.025em;
+  text-wrap: balance;
+}
+
 .estrelas-nota {
-  display: inline-flex;
-  gap: 3px;
-  color: rgba(var(--v-theme-on-surface), 0.68);
+  --estrela-tamanho: clamp(50px, 15vw, 120px);
+  display: flex;
+  justify-content: center;
+  align-items: end;
+  gap: clamp(4px, 1.2vw, 12px);
+  margin: clamp(0.9rem, 2vw, 1.4rem) 0;
+}
+
+.estrela-nota {
+  position: relative;
+  width: var(--estrela-tamanho);
+  aspect-ratio: 1;
+}
+
+.estrela-nota:nth-child(2) {
+  width: calc(1.28 * var(--estrela-tamanho));
+}
+
+.estrela-nota::before,
+.estrela-nota::after {
+  content: '';
+  position: absolute;
+  clip-path: var(--estrela-forma);
+}
+
+.estrela-nota::before {
+  inset: 0;
+  background: color-mix(in srgb, var(--azul) 66%, var(--marinho));
+}
+
+.estrela-nota::after {
+  inset: 7%;
+  background: #edf7fd;
 }
 
 .estrela-preenchida {
-  color: #805300;
+  filter: drop-shadow(0 5px 6px color-mix(in srgb, var(--ouro) 34%, transparent));
+}
+
+.estrela-preenchida::before {
+  background: linear-gradient(145deg, #fff5cb, var(--ouro) 52%,
+    color-mix(in srgb, var(--ouro) 72%, var(--marinho)));
+}
+
+.estrela-preenchida::after {
+  inset: 4% 4% 7%;
+  background: radial-gradient(ellipse at 34% 28%, #fff5b8, transparent 48%),
+    linear-gradient(145deg, #fff0a0 12%, color-mix(in srgb, var(--ouro) 48%, #ffed83) 46%, var(--ouro) 91%);
+}
+
+.progresso-resultado {
+  font-size: clamp(1.05rem, 2vw, 1.6rem);
+  font-weight: 800;
+  line-height: 1.2;
+}
+
+.proximo-objetivo {
+  margin-top: 0.35rem;
+  font-size: clamp(0.875rem, 1.5vw, 1.1rem);
+  line-height: 1.4;
+}
+
+.metricas-resultado {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.35rem;
+  margin-top: clamp(1rem, 2vw, 1.65rem);
+  text-align: center;
+}
+
+.metricas-resultado dt {
+  color: rgb(var(--v-theme-primary));
+  font-size: clamp(0.875rem, 1.5vw, 1.05rem);
+}
+
+.metricas-resultado dd {
+  font-size: clamp(1.3rem, 3vw, 2.4rem);
+  line-height: 1.15;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.metrica-acertos {
+  color: color-mix(in srgb, rgb(var(--v-theme-success)) 55%, rgb(var(--v-theme-primary)));
+}
+
+.metrica-erros {
+  color: color-mix(in srgb, rgb(var(--v-theme-error)) 74%, rgb(var(--v-theme-primary)));
 }
 
 .confetes-nota {
   --duracao-confetes: 480ms;
   position: absolute;
-  top: 108px;
-  left: 106px;
+  top: 52%;
+  left: 50%;
   pointer-events: none;
 }
 
 .confete {
-  --distancia-x: calc((var(--confete-i) - 4.5) * 19px);
+  --distancia-x: calc((var(--confete-i) - 6.5) * clamp(19px, 4vw, 42px));
   position: absolute;
   width: 6px;
   height: 9px;
   border-radius: 2px;
-  background: #c18000;
+  background: var(--ouro);
   opacity: 0;
   animation: espalhar-confete var(--duracao-confetes) cubic-bezier(0.32, 0.72, 0, 1) both;
 }
 
 .confete:nth-child(2n) {
-  background: #236e67;
+  background: var(--azul);
 }
 
 .confete:nth-child(3n) {
-  background: #7f4a87;
+  background: rgb(var(--v-theme-success));
 }
 
 @keyframes espalhar-confete {
@@ -270,7 +404,7 @@ function mostrarSnackbar(mensagem, cor = 'info') {
     opacity: 1;
   }
   100% {
-    transform: translate(var(--distancia-x), calc(-46px + var(--confete-i) * 5px))
+    transform: translate(var(--distancia-x), calc(-54px + var(--confete-i) * 9px))
       rotate(calc(var(--confete-i) * 41deg));
     opacity: 0;
   }

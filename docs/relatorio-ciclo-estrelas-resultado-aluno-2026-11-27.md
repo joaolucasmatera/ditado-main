@@ -1,6 +1,6 @@
 # Estrelas no resultado do aluno
 
-O resumo do resultado mostra três estrelas junto da nota e uma frase de incentivo. A quantidade preenchida também tem nome acessível para leitor de tela.
+O cartão **Ditado Concluído** mostra a frase de incentivo acima das três estrelas e o progresso em palavras abaixo. Nota, Acertos e Erros aparecem em uma linha separada. A quantidade preenchida também tem nome acessível para leitor de tela.
 
 | Nota | Estrelas preenchidas |
 | --- | --- |
@@ -21,3 +21,10 @@ Arquivos principais: `src/views/ResultadoAluno.vue`, `src/views/RealizarDitado.v
 - Com `E2E_BASE_URL=http://127.0.0.1:5191`, `node tests/e2e/resultados-cartao-aluno.e2e.js` passou com notas de 0, 39,99, 40, 70, 70,01, 99,99 e 100. O teste verifica as frases, o nome acessível, a animação na nova tentativa perfeita, o histórico do navegador, a recarga, a escolha de movimento reduzido e a largura do conteúdo em 390 px e desktop.
 - `node tests/e2e/player-audio-ditado.e2e.js` passou no mesmo preview. O teste de resultado preserva a conferência das dicas pedagógicas, dos estados de correção e do retorno à lista.
 - `node tests/e2e/per64-classificacao.e2e.js` passou com MySQL sintético e IA simulada. A dica permanece após a retomada da análise e a nota continua com a precisão da API. A tentativa permanece restrita ao aluno autorizado.
+
+## Revisão visual do cartão
+
+- O painel usa o azul do Ditado como base, o azul-marinho existente no texto e o tom de aviso nas estrelas preenchidas. A estrutura segue as referências com a estrela central maior e contornos nas estrelas que faltam.
+- O progresso em palavras aparece em todas as faixas. Até 70%, o painel também informa quantas palavras faltam para a terceira estrela.
+- O preview da revisão usa a porta 5193. O E2E focal confirma a ordem do conteúdo, as faixas e a regra de exibição do confete. O cartão foi conferido em 390 e 1440 px.
+- As medições de contraste com Charles Color Analysis deram 9,34:1 para o texto sobre o tom mais escuro do painel e 4,0:1 para o contorno da estrela vazia. Os indicadores de acertos e erros ficaram acima de 5:1 sobre o branco.
