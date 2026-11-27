@@ -66,12 +66,11 @@ async function run() {
     await confirmar.click();
     await expect(dialog.getByText('Informe o nome na linha 1.')).toBeVisible();
     await dialog.getByRole('button', { name: 'Adicionar linha' }).click();
-    const linhas = dialog.getByRole('row').filter({ has: page.getByRole('spinbutton') });
-    const nomePrimeiro = linhas.nth(0).getByRole('textbox').first();
-    const matriculaPrimeiro = linhas.nth(0).getByRole('textbox').last();
-    await linhas.nth(1).getByRole('textbox').first().fill('Segundo aluno de teste');
-    const primeira = dialog.getByRole('spinbutton', { name: 'Número da chamada, linha 1' });
-    const segunda = dialog.getByRole('spinbutton', { name: 'Número da chamada, linha 2' });
+    const nomePrimeiro = dialog.getByLabel('Nome, linha 1', { exact: true });
+    const matriculaPrimeiro = dialog.getByLabel('Matrícula, linha 1', { exact: true });
+    await dialog.getByLabel('Nome, linha 2', { exact: true }).fill('Segundo aluno de teste');
+    const primeira = dialog.getByLabel('Número da chamada, linha 1', { exact: true });
+    const segunda = dialog.getByLabel('Número da chamada, linha 2', { exact: true });
     await primeira.fill('001');
     await segunda.fill('999');
     await nomePrimeiro.fill(' 10 ');
@@ -84,10 +83,7 @@ async function run() {
     await expect(dialog.getByText('A matrícula na linha 1 deve ter até 20 caracteres.')).toBeVisible();
     assert.equal(pedidos.length, 0);
     await matriculaPrimeiro.fill('');
-    await segunda.fill('');
-    await segunda.pressSequentially('teste');
-    await expect(segunda).toHaveValue('');
-    for (const invalido of ['', '0', '2.5', '1000']) {
+    for (const invalido of ['', 'teste', '0', '2.5', '1000', '1e2']) {
       await segunda.fill(invalido);
       await confirmar.click();
       await expect(dialog.getByText('Informe um número da chamada inteiro de 1 a 999 na linha 2.')).toBeVisible();
@@ -100,27 +96,107 @@ async function run() {
     await expect(dialog.getByText(`E${escolaId}-T${turma.id}-N999`, { exact: false })).toBeVisible();
     assert.deepEqual(pedidos.map(p => [p.numeroChamada, p.turmaId, p.matricula]), [[1, turma.id, ''], [999, turma.id, '']]);
 
-    await dialog.locator('input[type=file]').setInputFiles({
-      name: 'chamada.csv', mimeType: 'text/csv', buffer: Buffer.from('Nome;Chamada\nAluno de teste importado;0\n')
-    });
-    const pendente = dialog.getByRole('row').filter({ has: page.getByRole('button', { name: 'Adicionar', exact: true }) });
-    await pendente.getByRole('spinbutton').fill('1000');
-    await pendente.getByRole('button', { name: 'Adicionar', exact: true }).click();
-    await expect(dialog.getByText('Informe o nome e uma chamada inteira de 1 a 999.')).toBeVisible();
-    assert.equal(pedidos.length, 2);
-    await pendente.getByRole('spinbutton').fill('12');
-    await pendente.getByRole('button', { name: 'Adicionar', exact: true }).click();
-    await confirmar.click();
-    await expect(dialog.getByText(`E${escolaId}-T${turma.id}-N012`, { exact: false })).toBeVisible();
-    assert.equal(pedidos[2].numeroChamada, 12);
+    const arquivo = dialog.locator('input[type=file]');
+    const csv = (texto) => arquivo.setInputFiles({ name: 'chamada.csv', mimeType: 'text/csv', buffer: Buffer.from(texto) });
+    await csv([
+      'numero_chamada,matricula,nome',
+      '07,00042,Ana de teste',
+      '08,00043,Bruno de teste',
+      '09,M-44,Carla de teste',
+      '2.5,00045,Daniel de teste',
+      'texto,00046,Elisa de teste',
+      ',00047,Fabio de teste',
+      '1000,00048,Gael de teste',
+      ',00049,Hugo de teste',
+    ].join('\n'));
+    const pendentes = dialog.getByRole('region', { name: 'Pendentes para revisão (5)' });
+    const adicionados = dialog.getByRole('region', { name: /Alunos adicionados/ });
+    await expect(pendentes.getByRole('columnheader')).toHaveText(['Chamada', 'Nome', 'Matrícula', 'Pendências', 'Ações']);
+    await expect(adicionados.getByRole('columnheader')).toHaveText(['Chamada', 'Nome', 'Matrícula', 'Ações']);
+    await expect(adicionados.getByLabel('Número da chamada, linha 1')).toHaveValue('7');
+    await expect(adicionados.getByLabel('Nome, linha 1', { exact: true })).toHaveValue('Ana de teste');
+    await expect(adicionados.getByLabel('Matrícula, linha 1', { exact: true })).toHaveValue('00042');
 
-    await page.route('**/Usuarios/alunos-manual', route => route.request().method() === 'POST'
-      ? route.fulfill({ status: 400, headers: { 'Access-Control-Allow-Origin': '*' },
-        json: { errors: { Nome: ['Erro de validação retornado pela API.'] } } })
+    const listaPendentes = dialog.getByRole('region', { name: /Pendentes para revisão/ });
+    for (const largura of [390, 1280]) {
+      await page.setViewportSize({ width: largura, height: 850 });
+      for (const lista of [listaPendentes, adicionados]) {
+        await expect(lista).toBeVisible();
+        expect(await lista.evaluate(elemento => getComputedStyle(elemento).overflowY === 'auto' &&
+          elemento.scrollWidth <= elemento.clientWidth)).toBe(true);
+        if (largura === 390)
+          expect(await lista.evaluate(elemento => elemento.scrollHeight > elemento.clientHeight)).toBe(true);
+      }
+      expect(await dialog.evaluate(elemento => elemento.scrollWidth <= elemento.clientWidth)).toBe(true);
+    }
+
+    const chamadaPendente = linha => listaPendentes.getByLabel(`Chamada, linha ${linha} da planilha`, { exact: true });
+    await expect(listaPendentes.getByLabel('Matrícula, linha 5 da planilha')).toHaveValue('00045');
+    await expect(chamadaPendente(5)).toBeFocused();
+    await chamadaPendente(5).fill('12.5');
+    await chamadaPendente(5).press('Enter');
+    await expect(listaPendentes.getByText('Linha 5. Informe um número da chamada inteiro de 1 a 999 na linha 5.')).toBeVisible();
+    await expect(chamadaPendente(5)).toBeFocused();
+    assert.equal(pedidos.length, 2);
+    for (const [linha, chamada] of [[5, '12'], [6, '13'], [7, '14']]) {
+      await expect(chamadaPendente(linha)).toBeFocused();
+      await chamadaPendente(linha).fill(chamada);
+      await chamadaPendente(linha).press('Enter');
+      await expect(chamadaPendente(linha)).toHaveCount(0);
+      await expect(chamadaPendente(linha + 1)).toBeFocused();
+    }
+    await chamadaPendente(8).fill('15');
+    await listaPendentes.getByRole('row').filter({ has: page.getByLabel('Chamada, linha 8 da planilha', { exact: true }) })
+      .getByRole('button', { name: 'Adicionar', exact: true }).click();
+    await expect(chamadaPendente(9)).toBeFocused();
+    await listaPendentes.getByRole('button', { name: 'Excluir pendência da linha 9' }).click();
+    await expect(dialog.getByText('Nenhuma linha pendente.')).toBeVisible();
+    await expect(adicionados.getByLabel('Matrícula, linha 4', { exact: true })).toHaveValue('00045');
+    await adicionados.getByRole('button', { name: 'Excluir aluno da linha 2' }).click();
+    await expect(adicionados.getByLabel('Nome, linha 2', { exact: true })).toHaveValue('Carla de teste');
+    await confirmar.click();
+    await expect(dialog.getByText(`E${escolaId}-T${turma.id}-N015`, { exact: false })).toBeVisible();
+    await expect(dialog.getByText(/12 — Daniel de teste — Matrícula: 00045/)).toBeVisible();
+    assert.deepEqual(pedidos.slice(2).map(p => [p.numeroChamada, p.nome, p.matricula]), [
+      [7, 'Ana de teste', '00042'], [9, 'Carla de teste', 'M-44'], [12, 'Daniel de teste', '00045'],
+      [13, 'Elisa de teste', '00046'], [14, 'Fabio de teste', '00047'], [15, 'Gael de teste', '00048']
+    ]);
+
+    await csv('numero_chamada,matricula,nome\n20,00060,Aluno descartado\n0,00061,Pendência descartada\n');
+    await expect(adicionados.getByLabel('Nome, linha 1', { exact: true })).toHaveValue('Aluno descartado');
+    const limpar = dialog.getByRole('button', { name: 'Limpar tudo', exact: true });
+    const confirmacaoLimpar = page.getByRole('dialog', { name: 'Limpar lote de alunos' });
+    await limpar.click();
+    await confirmacaoLimpar.getByRole('button', { name: 'Cancelar' }).click();
+    await expect(adicionados).toBeVisible();
+    await expect(listaPendentes).toBeVisible();
+    await limpar.click();
+    await confirmacaoLimpar.getByRole('button', { name: 'Limpar tudo', exact: true }).click();
+    await expect(dialog.getByText('Nenhum aluno adicionado.')).toBeVisible();
+    await expect(listaPendentes).toHaveCount(0);
+    await expect(dialog.getByText(`E${escolaId}-T${turma.id}-N015`, { exact: false })).toBeVisible();
+    assert.equal(pedidos.length, 8);
+
+    let recusarUltimo = true;
+    await page.route('**/Usuarios/alunos-manual', route => route.request().method() === 'POST' &&
+      route.request().postDataJSON().numeroChamada === 22 && recusarUltimo
+      ? route.fulfill({ status: 400, json: { errors: { Nome: ['Erro de validação retornado pela API.'] } } })
       : route.continue());
+    for (const [linha, numeroChamada, nome] of [[1, 21, 'Aluno confirmado'], [2, 22, 'Aluno com erro de API']]) {
+      await dialog.getByRole('button', { name: 'Adicionar linha' }).click();
+      await dialog.getByLabel(`Nome, linha ${linha}`, { exact: true }).fill(nome);
+      await dialog.getByLabel(`Número da chamada, linha ${linha}`, { exact: true }).fill(String(numeroChamada));
+    }
     await confirmar.click();
     await expect(dialog.getByText('Erro de validação retornado pela API.')).toBeVisible();
-    console.log('PASS PER-67: chamada, tamanho do nome e matrícula validados, três convites gerados e erro da API exibido.');
+    await expect(dialog.getByText(`E${escolaId}-T${turma.id}-N021`, { exact: false })).toBeVisible();
+    await expect(dialog.getByLabel('Nome, linha 1', { exact: true })).toHaveValue('Aluno com erro de API');
+    await expect(dialog.getByLabel('Nome, linha 2', { exact: true })).toHaveCount(0);
+    recusarUltimo = false;
+    await confirmar.click();
+    await expect(dialog.getByText(`E${escolaId}-T${turma.id}-N022`, { exact: false })).toBeVisible();
+    assert.deepEqual(pedidos.slice(8).map(p => p.numeroChamada), [21, 22, 22]);
+    console.log('PASS: cadastro manual, CSV com matrícula, Enter e foco, rolagem, exclusões, limpeza local e reenvio após erro.');
   } finally {
     await browser.close();
   }

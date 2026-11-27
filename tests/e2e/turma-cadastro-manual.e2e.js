@@ -32,7 +32,7 @@ async function run() {
     await page.getByRole('button', { name: 'Cadastrar alunos', exact: true }).click();
 
     const cadastro = page.getByRole('dialog').filter({ has: page.getByText('Cadastro manual de alunos', { exact: true }) });
-    const nomeAluno = cadastro.getByRole('row').nth(1).getByRole('textbox').first();
+    const nomeAluno = cadastro.getByLabel('Nome, linha 1', { exact: true });
     await nomeAluno.fill('Aluno de teste');
     await cadastro.getByLabel('Número da chamada, linha 1').fill('1');
     const abrirTurma = cadastro.getByRole('button', { name: 'Criar nova turma', exact: true });
