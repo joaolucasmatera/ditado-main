@@ -1,7 +1,7 @@
 <template>
   <div class="pa-4 pt-0" @click.stop>
     <p v-if="jaTentou" class="text-body-2 text-medium-emphasis mb-2">
-      Clique em <strong>Resultados</strong> para ver a correção da IA.
+      Veja sua nota e as dicas em <strong>Resultados</strong>.
     </p>
     <v-card-actions class="pa-0 flex-wrap ga-2">
       <v-btn v-if="jaTentou" class="text-none flex-grow-1" color="primary" variant="flat"

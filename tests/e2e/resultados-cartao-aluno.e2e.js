@@ -21,7 +21,7 @@ async function run() {
     const novo = { ditadoId: 4, titulo: 'Ditado a fazer', turmas, status: { jaTentou: false } };
     const escritas = [];
     let consultas = 0;
-    let estadoLlm = 'Pendente';
+    let estadoDica = 'Aguardando';
 
     await page.route('**/api/**', async route => {
       const request = route.request();
@@ -40,25 +40,22 @@ async function run() {
         return route.fulfill({ json: {
           respostaDitadoId: 12,
           nota: 60,
-          totalLacunas: 3,
-          acertos: 0,
-          erros: 3,
+          totalLacunas: 5,
+          acertos: 1,
+          erros: 4,
           detalhes: [{
             segmentoId: 7, respostaEsperada: 'chegaram', respostaFornecida: 'chegou', correto: false,
-            estadoAnaliseLlm: estadoLlm,
-            classificacoes: estadoLlm === 'Concluida' ? [{
-              erroCatalogoId: 16, nome: 'Concordância verbal', origem: 'LLM',
-              categoriaPedagogica: { codigo: 'NAO_ORTOGRAFICO', nome: 'Concordância verbal', familia: null }
-            }] : []
+            estadoDica,
+            dicas: estadoDica === null ? ['Quando são várias pessoas, escreva chegaram.'] : []
           }, {
             segmentoId: 8, respostaEsperada: 'café', respostaFornecida: 'cafe', correto: false,
-            classificacoes: [{
-              erroCatalogoId: 2, nome: 'Acentuação', origem: 'Codigo',
-              categoriaPedagogica: { codigo: 'HIBRIDO_ACENTUACAO', nome: 'Acentuação', familia: 'Híbrida' }
-            }]
+            dicas: ['A palavra café leva acento no e.']
           }, {
-            segmentoId: 9, respostaEsperada: 'porta', respostaFornecida: 'pota', correto: false,
-            tiposErro: ['Omissão']
+            segmentoId: 9, respostaEsperada: 'porta', respostaFornecida: 'pota', correto: false, dicas: []
+          }, {
+            segmentoId: 10, respostaEsperada: 'chave', respostaFornecida: 'x'.repeat(185), correto: false, dicas: []
+          }, {
+            segmentoId: 11, respostaEsperada: 'sino', respostaFornecida: 'sino', correto: true, dicas: []
           }]
         } });
       }
@@ -74,7 +71,7 @@ async function run() {
     const cartao = page.locator('.ditado-card').filter({ hasText: feitos.titulo });
     const aindaNaoFez = page.locator('.ditado-card').filter({ hasText: novo.titulo });
     const resultados = cartao.getByRole('button', { name: 'Resultados', exact: true });
-    await expect(cartao.getByText('Clique em Resultados para ver a correção da IA.')).toBeVisible();
+    await expect(cartao.getByText('Veja sua nota e as dicas em Resultados.')).toBeVisible();
     await expect(cartao.getByRole('link', { name: 'Tentar novamente' })).toHaveAttribute('href', '/realizar-ditado/3');
     await expect(aindaNaoFez.getByRole('link', { name: 'Iniciar Ditado' })).toBeVisible();
     await expect(aindaNaoFez.getByRole('button', { name: 'Resultados', exact: true })).toHaveCount(0);
@@ -84,22 +81,32 @@ async function run() {
 
     await resultados.click();
     await expect(page).toHaveURL(baseUrl + '/resultado-aluno?tentativa=12');
-    await expect(page.getByText('Correção IA · Pendente')).toBeVisible();
+    await expect(page.getByText('Sua dica ainda está sendo preparada.')).toBeVisible();
     await page.getByRole('button', { name: 'Voltar para Meus Ditados' }).click();
-    estadoLlm = 'Revisao';
+    estadoDica = 'EmRevisao';
     await resultados.click();
-    await expect(page.getByText('Correção IA · Em revisão')).toBeVisible();
-    const lacunaLlm = page.getByRole('row').filter({ hasText: 'chegaram' });
-    await expect(lacunaLlm.getByText('Categoria não registrada')).toHaveCount(0);
+    await expect(page.getByText('Esta palavra ainda está em revisão.')).toBeVisible();
     await page.getByRole('button', { name: 'Voltar para Meus Ditados' }).click();
-    estadoLlm = 'Concluida';
+    estadoDica = 'Indisponivel';
     await resultados.click();
-    await expect(page.getByText('Concordância verbal · Correção IA')).toBeVisible();
-    await expect(page.getByText('Correção IA · Concluída')).toBeVisible();
-    await expect(page.getByText('Categoria: Concordância verbal', { exact: true })).toBeVisible();
-    await expect(page.getByText('Categoria: Acentuação · Híbrida', { exact: true })).toBeVisible();
-    await expect(page.getByRole('row').filter({ hasText: 'porta' }).getByText('Categoria não registrada')).toBeVisible();
-    await expect(page.getByText('Modelo:', { exact: false })).toHaveCount(0);
+    await expect(page.getByText('Uma parte da correção não ficou pronta.')).toBeVisible();
+    await page.getByRole('button', { name: 'Voltar para Meus Ditados' }).click();
+    estadoDica = null;
+    await resultados.click();
+
+    const palavras = page.locator('.resposta-palavra');
+    await expect(palavras).toHaveCount(5);
+    const chegou = palavras.filter({ hasText: 'chegaram' });
+    await expect(chegou).toContainText('Você escreveu');
+    await expect(chegou).toContainText('chegou');
+    await expect(chegou).toContainText('Resposta certa');
+    await expect(chegou).toContainText('A escrita ficou diferente');
+    await expect(chegou.getByText('Quando são várias pessoas, escreva chegaram.', { exact: true })).toBeVisible();
+    await expect(palavras.filter({ hasText: 'café' })).toContainText('A palavra café leva acento no e.');
+    await expect(palavras.filter({ hasText: 'porta' })).toContainText('Leia a resposta certa e tente escrever de novo.');
+    await expect(palavras.filter({ hasText: 'sino' })).toContainText('Você acertou!');
+    await expect(page.getByText(/Categoria:|Correção IA|Correção tradicional|Modelo:/)).toHaveCount(0);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     assert.deepEqual(navegacoes, [baseUrl + '/aluno']);
 
     await page.goto(baseUrl + '/minhas-turmas');
@@ -110,7 +117,7 @@ async function run() {
     await cartao.getByRole('link', { name: 'Tentar novamente' }).click();
     await expect(page).toHaveURL(baseUrl + '/realizar-ditado/3');
     assert.deepEqual(escritas, []);
-    console.log('PASS: Resultados no painel e na turma, última tentativa, correção IA atualizada sem recarga, erro recuperável e ação Tentar novamente.');
+    console.log('PASS: Resultados no painel e na turma, última tentativa, dicas e estados sem texto técnico, tela móvel sem overflow, erro recuperável e ação Tentar novamente.');
   } finally {
     await browser.close();
   }

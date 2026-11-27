@@ -59,58 +59,46 @@
           </v-card-text>
         </v-card>
 
-        <!-- Detalhes das Respostas -->
+        <!-- Respostas e dicas -->
         <v-card elevation="1" class="mb-6">
-          <v-card-title class="pa-6 d-flex align-center border-b">
-            <v-icon class="mr-3" color="info">mdi-text-box-check</v-icon>
-            <span class="text-h6 font-weight-bold">Detalhes das Respostas</span>
-          </v-card-title>
-          <v-card-text class="pa-0">
-            <v-table>
-              <thead>
-                <tr>
-                  <th class="text-center">#</th>
-                  <th class="text-left">Sua Resposta</th>
-                  <th class="text-left">Resposta Esperada</th>
-                  <th class="text-center">Resultado</th>
-                  <th class="text-left">Tipo de Erro</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr v-for="(detalhe, index) in resultado.detalhes" :key="detalhe.segmentoId" :class="detalhe.correto ? 'bg-success-lighten-5' : 'bg-error-lighten-5'">
-                  <td class="text-center font-weight-bold">{{ index + 1 }}</td>
-                  <td>
-                    <span :class="detalhe.correto ? 'text-success font-weight-bold' : 'text-error font-weight-bold'">
-                      {{ detalhe.respostaAusente ? '(sem resposta)' : detalhe.respostaFornecida || '(vazio)' }}
-                    </span>
-                  </td>
-                  <td class="font-weight-medium">{{ detalhe.respostaEsperada }}</td>
-                  <td class="text-center">
-                    <v-icon :color="detalhe.correto ? 'success' : 'error'">
-                      {{ detalhe.correto ? 'mdi-check-circle' : 'mdi-close-circle' }}
+          <v-card-title class="px-4 px-sm-6 pt-5 text-h6 font-weight-bold">Suas palavras</v-card-title>
+          <v-card-text class="px-4 px-sm-6">
+            <ol class="lista-respostas">
+              <li v-for="detalhe in resultado.detalhes" :key="detalhe.segmentoId" class="resposta-palavra">
+                <p class="d-flex align-center ga-2 font-weight-bold mb-2">
+                  <v-icon :color="detalhe.correto ? 'success' : 'warning'" aria-hidden="true">
+                    {{ detalhe.correto ? 'mdi-check-circle-outline' : 'mdi-pencil-outline' }}
+                  </v-icon>
+                  {{ detalhe.correto ? 'Você acertou!' : detalhe.respostaAusente ? 'Faltou responder' : 'A escrita ficou diferente' }}
+                </p>
+                <dl class="comparacao-palavras">
+                  <div>
+                    <dt>Você escreveu</dt>
+                    <dd>{{ detalhe.respostaAusente || !detalhe.respostaFornecida ? 'Sem resposta' : detalhe.respostaFornecida }}</dd>
+                  </div>
+                  <div>
+                    <dt>Resposta certa</dt>
+                    <dd>{{ detalhe.respostaEsperada }}</dd>
+                  </div>
+                </dl>
+
+                <template v-if="!detalhe.correto">
+                  <div v-if="detalhe.dicas?.length" class="mt-3">
+                    <p class="font-weight-bold mb-1">{{ detalhe.dicas.length === 1 ? 'Dica' : 'Dicas' }}</p>
+                    <p v-for="dica in detalhe.dicas" :key="dica" class="dica-palavra mb-1">{{ dica }}</p>
+                  </div>
+                  <p v-else-if="!estadosDica[detalhe.estadoDica]" class="mt-3 mb-0">
+                    Leia a resposta certa e tente escrever de novo.
+                  </p>
+                  <p v-if="estadosDica[detalhe.estadoDica]" class="estado-dica d-flex align-start ga-2 mt-3 mb-0">
+                    <v-icon :color="estadosDica[detalhe.estadoDica].cor" aria-hidden="true">
+                      {{ estadosDica[detalhe.estadoDica].icone }}
                     </v-icon>
-                  </td>
-                  <td>
-                    <ul v-if="classificacoesVisiveis(detalhe).length" class="lista-classificacoes py-1">
-                      <li v-for="tipoErro in classificacoesVisiveis(detalhe)" :key="`${tipoErro.origem}:${tipoErro.id}`" class="mb-1">
-                        <v-chip color="error" size="small" variant="outlined">
-                          {{ tipoErro.nome }} · {{ rotuloOrigemCorrecao(tipoErro.origem) }}
-                        </v-chip>
-                        <span class="d-block text-caption text-medium-emphasis">
-                          <template v-if="tipoErro.categoriaPedagogica">Categoria: </template>{{ rotuloCategoriaPedagogica(tipoErro.categoriaPedagogica) }}
-                        </span>
-                      </li>
-                    </ul>
-                    <v-chip v-else-if="!detalhe.correto && detalhe.estadoClassificacao === 'NaoClassificado'" color="warning" size="small" variant="outlined">
-                      Não classificado · revisar
-                    </v-chip>
-                    <p v-if="detalhe.estadoAnaliseLlm" class="text-caption mt-1">
-                      Correção IA · {{ estadosLlm[detalhe.estadoAnaliseLlm] }}
-                    </p>
-                  </td>
-                </tr>
-              </tbody>
-            </v-table>
+                    {{ estadosDica[detalhe.estadoDica].texto }}
+                  </p>
+                </template>
+              </li>
+            </ol>
           </v-card-text>
         </v-card>
 
@@ -135,12 +123,17 @@
 import { ref, onMounted } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { ditadoService } from '@/services/ditadoService';
-import { classificacoesVisiveis, estadosLlm, rotuloCategoriaPedagogica, rotuloOrigemCorrecao } from '@/utils/resultadosDitado';
 
 const route = useRoute();
 const router = useRouter();
 const resultado = ref(null);
 const carregando = ref(true);
+
+const estadosDica = {
+  Aguardando: { texto: 'Sua dica ainda está sendo preparada.', icone: 'mdi-clock-outline', cor: 'info' },
+  EmRevisao: { texto: 'Esta palavra ainda está em revisão.', icone: 'mdi-magnify', cor: 'warning' },
+  Indisponivel: { texto: 'Uma parte da correção não ficou pronta.', icone: 'mdi-alert-circle-outline', cor: 'error' },
+};
 
 const snackbar = ref({
   show: false,
@@ -181,9 +174,42 @@ function mostrarSnackbar(mensagem, cor = 'info') {
 </script>
 
 <style scoped>
-.lista-classificacoes {
+.lista-respostas {
+  display: grid;
+  gap: 12px;
   list-style: none;
-  padding-inline-start: 0;
+  padding: 0;
+}
+
+.resposta-palavra {
+  min-width: 0;
+  padding: 14px;
+  border: 1px solid rgba(var(--v-theme-on-surface), 0.12);
+  border-radius: 12px;
+  overflow-wrap: anywhere;
+}
+
+.comparacao-palavras {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.comparacao-palavras dt {
+  font-size: 0.875rem;
+  color: rgba(var(--v-theme-on-surface), 0.74);
+}
+
+.comparacao-palavras dd {
+  font-weight: 600;
+}
+
+.dica-palavra {
+  white-space: pre-line;
+}
+
+.estado-dica {
+  font-size: 0.875rem;
 }
 .border-b {
   border-bottom: 1px solid #e0e0e0;

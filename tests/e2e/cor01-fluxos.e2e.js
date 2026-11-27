@@ -138,10 +138,13 @@ async function run() {
     assert.equal(resposta.status(), 200);
     const resultado = await resposta.json();
     assert.equal(resultado.acertos, 1);
-    assert.deepEqual(resultado.detalhes[0].classificacoes.map(c => c.erroCatalogoId).sort((a, b) => a - b),
+    const historico = await api('GET', `/Professores/turmas/${turma.id}/alunos/${aluno.id}/ditados/${ditado.id}/tentativas`,
+      200, undefined, auth.token);
+    assert.deepEqual(historico[0].resultado.detalhes[0].classificacoes.map(c => c.erroCatalogoId).sort((a, b) => a - b),
       [acento.id, caixa.id].sort((a, b) => a - b));
+    assert.equal(Object.hasOwn(resultado.detalhes[0], 'classificacoes'), false);
     await student.waitForURL(url => url.pathname === '/resultado-aluno');
-    await student.getByText('Não classificado · revisar', { exact: true }).waitFor();
+    await student.getByText('A escrita ficou diferente', { exact: true }).first().waitFor();
     await student.getByRole('button', { name: 'Voltar para Meus Ditados' }).click();
     await student.getByRole('button', { name: 'Resultados', exact: true }).click();
     await student.waitForURL(url => url.searchParams.get('tentativa') === String(resultado.respostaDitadoId));
@@ -155,7 +158,10 @@ async function run() {
     const resultadoSegundo = await api('POST', `/Ditados/${ditado.id}/submeter`, 200, {
       respostas: [{ segmentoId: primeiroSegmento, resposta: 'cafe' }]
     }, segundoLogin.token);
-    assert.equal(resultadoSegundo.detalhes[0].classificacoes[0].erroCatalogoId, acento.id);
+    assert.equal(resultadoSegundo.detalhes[0].correto, false);
+    const historicoSegundo = await api('GET',
+      `/Professores/turmas/${turma.id}/alunos/${segundoAluno.id}/ditados/${ditado.id}/tentativas`, 200, undefined, auth.token);
+    assert.equal(historicoSegundo[0].resultado.detalhes[0].classificacoes[0].erroCatalogoId, acento.id);
     console.log('PASS escola e turma com nomes longos geram códigos distintos para chamadas 1 e 999 e permitem PIN, login e submissão dos dois alunos.');
 
     await page.goto(`${baseUrl}/cadastro-ditado/${ditado.id}`);
