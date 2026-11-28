@@ -47,6 +47,7 @@ async function run() {
       await expect(page).toHaveURL(/\/login\?perfil=aluno&primeiroAcesso=1$/);
       await expect(page.getByRole('button', { name: 'Continuar', exact: true })).toBeVisible();
       await expect(page.getByPlaceholder('Matrícula ou código de entrada')).toBeFocused();
+      await expect(page.getByRole('link', { name: 'Cadastre-se', exact: true })).toHaveCount(0);
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true);
       await page.close();
     }

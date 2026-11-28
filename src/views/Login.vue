@@ -36,7 +36,7 @@
             </v-btn>
           </div>
 
-          <v-form v-if="perfil" @submit.prevent="fazerLogin" ref="formulario">
+          <v-form v-if="perfil" :key="perfil" validate-on="submit" @submit.prevent="fazerLogin" ref="formulario">
             <p class="text-body-2 text-medium-emphasis mb-4" role="status">
               Entrando como {{ perfil === 'professor' ? 'professor' : 'aluno' }}
             </p>
@@ -100,7 +100,7 @@
               {{ perfil === 'professor' ? 'Entrar como professor' : (primeiroAcesso && !primeiroAcessoEtapa ? 'Continuar' : primeiroAcesso ? 'Criar PIN' : 'Entrar como aluno') }}
             </v-btn>
             <!-- Link Cadastro -->
-            <div class="text-center">
+            <div v-if="!(perfil === 'aluno' && primeiroAcesso)" class="text-center">
               <span class="text-body-2 text-grey-darken-1">
                 Não tem conta? 
               </span>
