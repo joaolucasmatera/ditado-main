@@ -174,7 +174,20 @@ const regras = {
   pin: v => String(v || '').length >= 4 || 'O PIN deve ter no mínimo 4 caracteres'
 }
 
+function limparFormulario() {
+  formulario.value?.resetValidation()
+  login.value = ''
+  senha.value = ''
+  matriculaOuCodigo.value = ''
+  pin.value = ''
+  primeiroAcesso.value = false
+  primeiroAcessoEtapa.value = false
+  erro.value = null
+}
+
 function selecionarPerfil(novoPerfil) {
+  if (perfil.value === novoPerfil) return
+  limparFormulario()
   perfil.value = novoPerfil
 }
 
@@ -187,22 +200,12 @@ function abrirCadastro() {
   router.push(linkCadastro.value)
 }
 
-watch(perfil, async (novoPerfil, perfilAnterior) => {
+watch(perfil, async novoPerfil => {
   if (!novoPerfil) return
-  if (perfilAnterior !== undefined) {
-    login.value = ''
-    senha.value = ''
-    matriculaOuCodigo.value = ''
-    pin.value = ''
-    primeiroAcesso.value = false
-    primeiroAcessoEtapa.value = false
-    erro.value = null
-    await nextTick()
-    formulario.value?.resetValidation()
-  }
   await nextTick()
+  formulario.value?.resetValidation()
   ;(novoPerfil === 'professor' ? campoLogin : campoMatricula).value?.focus()
-})
+}, { immediate: true })
 
 function redirecionarUsuario() {
   if (authStore.ehAdministrador) router.push('/admin')

@@ -18,12 +18,21 @@ async function run() {
       await expect(page.getByPlaceholder('seu@email.com')).toBeFocused();
       await expect(page.getByRole('button', { name: 'Entrar como professor', exact: true })).toBeVisible();
       await expect(page.getByRole('link', { name: 'Cadastre-se', exact: true })).toHaveAttribute('href', '/cadastro');
+      await page.getByRole('button', { name: 'Entrar como professor', exact: true }).click();
+      await expect(page.getByText('Campo obrigatório', { exact: true }).first()).toBeVisible();
 
       await page.getByRole('button', { name: 'Aluno', exact: true }).click();
       await expect(page.getByPlaceholder('Matrícula ou código de entrada')).toBeFocused();
       await expect(page.getByPlaceholder('seu@email.com')).toHaveCount(0);
+      await expect(page.getByText('Campo obrigatório', { exact: true })).toHaveCount(0);
       await expect(page.getByPlaceholder('Informe seu PIN')).toBeVisible();
       await expect(page.getByRole('button', { name: 'Entrar como aluno', exact: true })).toBeVisible();
+      await page.getByRole('button', { name: 'Entrar como aluno', exact: true }).click();
+      await expect(page.getByText('Campo obrigatório', { exact: true }).first()).toBeVisible();
+      await page.getByRole('button', { name: 'Professor', exact: true }).click();
+      await expect(page.getByText('Campo obrigatório', { exact: true })).toHaveCount(0);
+      await page.getByRole('button', { name: 'Aluno', exact: true }).click();
+      await expect(page.getByText('Campo obrigatório', { exact: true })).toHaveCount(0);
       const cadastroAluno = page.getByRole('link', { name: 'Cadastre-se', exact: true });
       await expect(cadastroAluno).toHaveAttribute('href', '/login?perfil=aluno&primeiroAcesso=1');
       await cadastroAluno.click();
