@@ -50,15 +50,14 @@ async function run() {
       await expect(page.getByRole('button', { name: 'Entrar como professor', exact: true })).toBeVisible();
       await expect(page.getByRole('link', { name: 'Cadastre-se', exact: true })).toHaveAttribute('href', '/cadastro');
       await page.getByRole('button', { name: 'Entrar como professor', exact: true }).click();
-      await expect(page).toHaveURL(/\/professor$/);
-      await page.goto(baseUrl + '/login');
-      await professor.click();
+      await expect(page).toHaveURL(/\/login$/);
+      await expect(page.getByText('Campo obrigatório', { exact: true }).first()).toBeVisible();
       await page.getByPlaceholder('seu@email.com').fill('professor@mock.test');
       await page.getByPlaceholder('Digite sua senha').fill('senha-mock');
       await page.getByRole('button', { name: 'Entrar como professor', exact: true }).click();
       await expect(page).toHaveURL(/\/professor$/);
+      await page.evaluate(() => localStorage.clear());
       await page.goto(baseUrl + '/login');
-      await expect(page.getByText('Campo obrigatório', { exact: true }).first()).toBeVisible();
 
       await aluno.click();
       await expect(aluno).toHaveAttribute('aria-pressed', 'true');
@@ -91,6 +90,7 @@ async function run() {
 
       // Cadastro e aprovação sintéticos: o produto exige aprovador autorizado
       // (administrador da escola), então o E2E valida o contrato com fixtures.
+      await page.evaluate(() => localStorage.clear());
       await page.goto(baseUrl + '/cadastro');
       await page.getByLabel('Nome completo').fill('Professor sintético');
       await page.getByLabel('E-mail').fill('professor-sintetico@mock.test');
@@ -112,6 +112,7 @@ async function run() {
         return response.status;
       });
       assert.equal(aprovacao, 204);
+      await page.evaluate(() => localStorage.clear());
       await page.goto(baseUrl + '/login?perfil=aluno&primeiroAcesso=1');
       await page.getByPlaceholder('Matrícula ou código de entrada').fill('E1-T1-N001');
       await page.getByRole('button', { name: 'Continuar', exact: true }).click();
