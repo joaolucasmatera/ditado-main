@@ -480,11 +480,6 @@ async function salvarCadastroManual() {
 </script>
 
 <style scoped>
-.cadastro-alunos {
-  max-width: 72rem;
-  margin-inline: auto;
-}
-
 .lote-lista-scroll {
   overflow-y: auto;
   max-height: clamp(12rem, 44vh, 24rem);
