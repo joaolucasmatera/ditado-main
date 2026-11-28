@@ -24,7 +24,12 @@ async function run() {
       await expect(page.getByPlaceholder('seu@email.com')).toHaveCount(0);
       await expect(page.getByPlaceholder('Informe seu PIN')).toBeVisible();
       await expect(page.getByRole('button', { name: 'Entrar como aluno', exact: true })).toBeVisible();
-      await expect(page.getByRole('link', { name: 'Cadastre-se', exact: true })).toHaveAttribute('href', '/login?perfil=aluno&primeiroAcesso=1');
+      const cadastroAluno = page.getByRole('link', { name: 'Cadastre-se', exact: true });
+      await expect(cadastroAluno).toHaveAttribute('href', '/login?perfil=aluno&primeiroAcesso=1');
+      await cadastroAluno.click();
+      await expect(page).toHaveURL(/\/login\?perfil=aluno&primeiroAcesso=1$/);
+      await expect(page.getByRole('button', { name: 'Continuar', exact: true })).toBeVisible();
+      await expect(page.getByPlaceholder('Matrícula ou código de entrada')).toBeFocused();
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true);
       await page.close();
     }

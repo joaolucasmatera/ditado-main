@@ -99,12 +99,14 @@
               <span class="text-body-2 text-grey-darken-1">
                 Não tem conta? 
               </span>
-              <router-link
-                :to="linkCadastro"
+              <a
+                :href="router.resolve(linkCadastro).href"
                 class="text-primary text-decoration-none font-weight-medium"
+                @mousedown.prevent="abrirCadastro"
+                @click.prevent="abrirCadastro"
               >
                 Cadastre-se
-              </router-link>
+              </a>
             </div>
           </v-form>
 
@@ -174,6 +176,15 @@ const regras = {
 
 function selecionarPerfil(novoPerfil) {
   perfil.value = novoPerfil
+}
+
+function abrirCadastro() {
+  if (perfil.value !== 'aluno' || primeiroAcesso.value) return
+  primeiroAcesso.value = true
+  primeiroAcessoEtapa.value = false
+  pin.value = ''
+  erro.value = null
+  router.push(linkCadastro.value)
 }
 
 watch(perfil, async (novoPerfil, perfilAnterior) => {
