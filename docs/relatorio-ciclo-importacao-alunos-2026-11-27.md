@@ -49,3 +49,9 @@ O estilo de `CadastroAlunos.vue` acrescenta 6 px acima e abaixo dos campos nas d
 As duas tabelas aceitam setas acima e abaixo na mesma coluna, e setas laterais nas extremidades do texto. **Alunos adicionados** mostra mais linhas antes da rolagem. Cada tabela tem confirmação própria para **Limpar tudo**, limitada às suas linhas e preservando o restante do lote e os convites emitidos.
 
 A correção da API reconhece **Nº chamada**. A prévia do DOCX enviado para validação leu 35 linhas, 30 válidas e 5 pendentes, sem cadastrar alunos. O pacote original não integra o repositório. Os builds passaram. Os 24 testes da API e o roteiro Playwright com a API sintética já existente passaram, incluindo CSV, DOC, DOCX, navegação e limpeza independente.
+
+## Navegação direta e atualização do preview
+
+As quatro setas mudam diretamente o foco entre os campos. **F2** permite mover o cursor no campo atual e **Esc** retoma a navegação. O botão **Limpar tudo** dos pendentes fica no cabeçalho da própria tabela. Em 1015 × 678 px, o teste mostrou sete linhas completas em **Alunos adicionados** antes da rolagem.
+
+O link **Início** já apontava para o painel correto. Uma aba aberta com o build anterior ainda requisitava o módulo antigo do painel, que recebia HTML no lugar de JavaScript. O preview 5196 voltou a servir os assets com hash dos builds anteriores. A publicação copiou os arquivos novos para a pasta ativa e trocou apenas o \`index.html\` após a verificação. O Playwright confirmou a navegação com o build anterior e com o atual, além de validar o cadastro em 1015 e 390 px.

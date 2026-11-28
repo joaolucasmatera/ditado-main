@@ -155,8 +155,15 @@ async function run() {
     await expect(nomeAdicionado(2)).toBeFocused();
     await nomeAdicionado(2).press('Home');
     await nomeAdicionado(2).press('ArrowRight');
+    await expect(matriculaAdicionada(2)).toBeFocused();
+    await matriculaAdicionada(2).press('ArrowLeft');
     await expect(nomeAdicionado(2)).toBeFocused();
-    await nomeAdicionado(2).press('End');
+    await nomeAdicionado(2).press('Home');
+    await nomeAdicionado(2).press('F2');
+    await nomeAdicionado(2).press('ArrowRight');
+    await expect(nomeAdicionado(2)).toBeFocused();
+    assert.equal(await nomeAdicionado(2).evaluate(campo => campo.selectionStart), 1);
+    await nomeAdicionado(2).press('Escape');
     await nomeAdicionado(2).press('ArrowRight');
     await expect(matriculaAdicionada(2)).toBeFocused();
     await matriculaAdicionada(2).press('ArrowUp');
