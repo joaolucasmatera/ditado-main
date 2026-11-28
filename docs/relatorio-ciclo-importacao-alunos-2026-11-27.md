@@ -39,3 +39,7 @@ O build e os dois E2Es de cadastro passaram no preview isolado com a API sintét
 - Os ajustes da página estão em `CadastroAlunos.vue` e `BarraSuperior.vue`. A API usa `TabelaChamada.cs` na prévia atual. O Swagger descreve os dois tipos Word no mesmo endpoint.
 - Build do frontend e da imagem da API aprovados. A suíte `Cor01ControllerTests` passou com 22 testes. Os dois E2Es passaram em 5198 com a API em 5093 e MySQL sintético dedicado. O roteiro de importação usou `E2E_LISTAS_WORD` apontando para `Ditado.Testes/Fixtures/ImportacaoAlunos` no backend e enviou DOC e DOCX pelo seletor de arquivos.
 - A instância 5196 segue com a API anterior. A revisão automática bloqueou a troca que reutilizaria credenciais de um contêiner existente. O preview da revisão usa um banco de teste separado.
+
+## Espaçamento das linhas
+
+O estilo de `CadastroAlunos.vue` acrescenta 6 px acima e abaixo dos campos nas duas tabelas em desktop. O build passou, e o Playwright confirmou 13 px entre caixas de linhas consecutivas em 1015 px, pelo menos três linhas visíveis na revisão e ausência de overflow horizontal em 390 px. O preview 5196 serve o build atualizado com a API existente.

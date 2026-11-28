@@ -454,8 +454,13 @@ async function salvarCadastroManual() {
 }
 
 .lote-tabela td {
-  padding: 4px 8px;
   overflow-wrap: anywhere;
+}
+
+@media (width > 740px) {
+  .lote-tabela :deep(.v-table__wrapper > table > tbody > tr > td) {
+    padding-block: 6px;
+  }
 }
 
 .lote-col-chamada { width: 7.4rem; }
