@@ -23,6 +23,15 @@ async function run() {
         if (request.method() === 'POST' && path.endsWith('/Usuarios/primeiro-acesso-aluno')) {
           return route.fulfill({ json: { sucesso: true } });
         }
+        if (request.method() === 'POST' && path.endsWith('/Usuarios/cadastro-professor')) {
+          return route.fulfill({ status: 201, json: { id: 99, status: 'Pendente' } });
+        }
+        if (request.method() === 'GET' && path.endsWith('/Usuarios/solicitacoes-pendentes')) {
+          return route.fulfill({ json: [{ id: 99, nome: 'Professor sintético', escolaId: 7, status: 'Pendente' }] });
+        }
+        if (request.method() === 'POST' && path.endsWith('/Usuarios/solicitacoes/99/aprovar')) {
+          return route.fulfill({ status: 204, body: '' });
+        }
         return route.fulfill({ json: [] });
       });
       await page.goto(baseUrl + '/login');
@@ -79,6 +88,30 @@ async function run() {
       await page.getByPlaceholder('Informe seu PIN').fill('1234');
       await page.getByRole('button', { name: 'Entrar como aluno', exact: true }).click();
       await expect(page).toHaveURL(/\/aluno$/);
+
+      // Cadastro e aprovação sintéticos: o produto exige aprovador autorizado
+      // (administrador da escola), então o E2E valida o contrato com fixtures.
+      await page.goto(baseUrl + '/cadastro');
+      await page.getByLabel('Nome completo').fill('Professor sintético');
+      await page.getByLabel('E-mail').fill('professor-sintetico@mock.test');
+      await page.getByLabel('Senha').fill('senha-mock');
+      await page.getByLabel('Confirmar senha').fill('senha-mock');
+      await page.getByLabel('Nome da nova escola').fill('Escola sintética');
+      const cadastroResponse = page.waitForResponse(response => response.url().endsWith('/Usuarios/cadastro-professor'));
+      await page.getByRole('button', { name: 'Criar Conta', exact: true }).click();
+      await expect((await cadastroResponse)).toBeOK();
+      await expect(page.getByRole('heading', { name: 'Solicitação enviada com sucesso!' })).toBeVisible();
+      const pendencias = await page.evaluate(async () => {
+        const response = await fetch('/api/Usuarios/solicitacoes-pendentes');
+        return { status: response.status, body: await response.json() };
+      });
+      assert.equal(pendencias.status, 200);
+      assert.equal(pendencias.body[0].status, 'Pendente');
+      const aprovacao = await page.evaluate(async () => {
+        const response = await fetch('/api/Usuarios/solicitacoes/99/aprovar', { method: 'POST' });
+        return response.status;
+      });
+      assert.equal(aprovacao, 204);
       await page.goto(baseUrl + '/login?perfil=aluno&primeiroAcesso=1');
       await page.getByPlaceholder('Matrícula ou código de entrada').fill('E1-T1-N001');
       await page.getByRole('button', { name: 'Continuar', exact: true }).click();
