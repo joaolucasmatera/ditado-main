@@ -1,0 +1,37 @@
+const assert = require('node:assert/strict');
+const { chromium, expect } = require('playwright/test');
+
+const baseUrl = process.env.E2E_BASE_URL || 'http://127.0.0.1:5196';
+
+async function run() {
+  const browser = await chromium.launch({ channel: 'chrome', headless: true, executablePath: process.env.E2E_CHROME_PATH });
+  try {
+    for (const viewport of [{ width: 1280, height: 800 }, { width: 390, height: 844 }]) {
+      const page = await browser.newPage({ viewport });
+      await page.goto(baseUrl + '/login');
+      await expect(page.getByRole('heading', { name: 'Entrar no Ditado' })).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Professor', exact: true })).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Aluno', exact: true })).toBeVisible();
+      await expect(page.getByPlaceholder('seu@email.com')).toHaveCount(0);
+
+      await page.getByRole('button', { name: 'Professor', exact: true }).click();
+      await expect(page.getByPlaceholder('seu@email.com')).toBeFocused();
+      await expect(page.getByRole('button', { name: 'Entrar como professor', exact: true })).toBeVisible();
+      await expect(page.getByRole('link', { name: 'Cadastre-se', exact: true })).toHaveAttribute('href', '/cadastro');
+
+      await page.getByRole('button', { name: 'Aluno', exact: true }).click();
+      await expect(page.getByPlaceholder('Matrícula ou código de entrada')).toBeFocused();
+      await expect(page.getByPlaceholder('seu@email.com')).toHaveCount(0);
+      await expect(page.getByPlaceholder('Informe seu PIN')).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Entrar como aluno', exact: true })).toBeVisible();
+      await expect(page.getByRole('link', { name: 'Cadastre-se', exact: true })).toHaveAttribute('href', '/login?perfil=aluno&primeiroAcesso=1');
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true);
+      await page.close();
+    }
+    console.log('PASS: login começa por perfil, troca campos, foco, cadastro de aluno e responsividade.');
+  } finally {
+    await browser.close();
+  }
+}
+
+run().catch(error => { console.error(error.stack); process.exitCode = 1; });

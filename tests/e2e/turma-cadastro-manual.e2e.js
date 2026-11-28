@@ -24,6 +24,7 @@ async function run() {
     const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
     page.setDefaultTimeout(10000);
     await page.goto(baseUrl + '/login');
+    await page.getByRole('button', { name: 'Professor', exact: true }).click();
     await page.getByPlaceholder('seu@email.com').fill(login);
     await page.getByPlaceholder('Digite sua senha').fill(senha);
     await page.getByRole('button', { name: 'Entrar como professor', exact: true }).click();

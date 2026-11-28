@@ -14,7 +14,8 @@ async function run() {
   try {
     await page.goto(`${baseUrl}/login`, { waitUntil: 'networkidle' });
     await page.getByRole('button', { name: 'Aluno', exact: true }).click();
-    await page.getByRole('button', { name: 'Primeiro login: criar PIN' }).click();
+    await page.getByRole('link', { name: 'Cadastre-se', exact: true }).click();
+    await page.waitForURL('**/login?perfil=aluno&primeiroAcesso=1');
 
     await page.getByRole('textbox', { name: 'Matrícula ou código de entrada' })
       .fill(studentCode);

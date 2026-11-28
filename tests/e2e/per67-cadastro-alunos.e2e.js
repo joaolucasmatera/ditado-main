@@ -35,6 +35,7 @@ async function run() {
         pedidos.push(request.postDataJSON());
     });
     await page.goto(baseUrl + '/login');
+    await page.getByRole('button', { name: 'Professor', exact: true }).click();
     await page.getByPlaceholder('seu@email.com').fill(login);
     await page.getByPlaceholder('Digite sua senha').fill(senha);
     await page.getByRole('button', { name: 'Entrar como professor' }).click();

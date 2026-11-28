@@ -23,6 +23,7 @@ async function run() {
     page.setDefaultTimeout(15_000);
     page.on('pageerror', erro => console.error('Erro no frontend:', erro.message));
     await page.goto(`${baseUrl}/login`);
+    await page.getByRole('button', { name: 'Professor', exact: true }).click();
     await page.getByPlaceholder('seu@email.com').fill(login);
     await page.getByPlaceholder('Digite sua senha').fill(senha);
     await page.getByRole('button', { name: 'Entrar como professor' }).click();

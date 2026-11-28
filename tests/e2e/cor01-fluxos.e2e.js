@@ -22,6 +22,7 @@ async function api(method, route, expected, body, token) {
 
 async function loginProfessor(page, login, senha) {
   await page.goto(`${baseUrl}/login`);
+  await page.getByRole('button', { name: 'Professor', exact: true }).click();
   await page.getByPlaceholder('seu@email.com').fill(login);
   await page.getByPlaceholder('Digite sua senha').fill(senha);
   await page.getByRole('button', { name: 'Entrar como professor', exact: true }).click();
@@ -121,7 +122,8 @@ async function run() {
 
     await student.goto(`${baseUrl}/login`);
     await student.getByRole('button', { name: 'Aluno', exact: true }).click();
-    await student.getByRole('button', { name: 'Primeiro login: criar PIN' }).click();
+    await student.getByRole('link', { name: 'Cadastre-se', exact: true }).click();
+    await student.waitForURL('**/login?perfil=aluno&primeiroAcesso=1');
     await student.getByPlaceholder('Matrícula ou código de entrada', { exact: true }).fill(aluno.codigoCadastro);
     await student.getByRole('button', { name: 'Continuar', exact: true }).click();
     await student.getByPlaceholder('Crie seu PIN (mínimo 4 caracteres)').fill('1357');

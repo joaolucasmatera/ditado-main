@@ -94,6 +94,7 @@ async function run() {
   try {
     const page = await browser.newPage();
     await page.goto(baseUrl + '/login');
+    await page.getByRole('button', { name: 'Professor', exact: true }).click();
     await page.getByPlaceholder('seu@email.com').fill(professor.login);
     await page.getByPlaceholder('Digite sua senha').fill(professor.senha);
     await page.getByRole('button', { name: 'Entrar como professor' }).click();
