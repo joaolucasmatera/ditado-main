@@ -45,6 +45,9 @@
       <p id="formatos-importacao" class="text-body-2 text-medium-emphasis mt-2">Use um arquivo CSV, XLS, XLSX, DOC ou DOCX.</p>
     </section>
 
+    <p class="text-body-2 text-medium-emphasis mb-2">
+      Use ↑ e ↓ para mudar de linha. No início ou no fim do texto, use ← e → para mudar de campo.
+    </p>
     <section>
       <h2 id="titulo-alunos-adicionados" class="text-subtitle-1 font-weight-bold mb-1">
         Alunos adicionados ({{ linhasManuais.length }})
@@ -56,7 +59,7 @@
             <th class="lote-col-chamada" role="columnheader">Chamada</th><th role="columnheader">Nome</th>
             <th class="lote-col-matricula" role="columnheader">Matrícula</th><th class="lote-col-excluir" role="columnheader">Ações</th>
           </tr></thead>
-          <tbody role="rowgroup">
+          <tbody role="rowgroup" @keydown="navegarCelulas">
             <tr v-for="(linha, indice) in linhasManuais" :key="linha.id" role="row">
               <td role="cell" data-label="Chamada">
                 <v-text-field v-model="linha.numeroChamada" inputmode="numeric"
@@ -79,26 +82,26 @@
         </v-table>
       </div>
       <p v-else class="text-body-2 text-medium-emphasis">Nenhum aluno adicionado.</p>
+      <div class="mt-3 d-flex flex-wrap ga-2">
+        <v-btn id="adicionar-linha-aluno" variant="text" prepend-icon="mdi-plus" :disabled="loteOcupado" @click="adicionarLinhaManual">Adicionar linha</v-btn>
+        <v-dialog v-model="dialogLimparAdicionados" max-width="440" aria-label="Limpar alunos adicionados">
+          <template #activator="{ props }">
+            <v-btn v-bind="props" variant="text" color="error" prepend-icon="mdi-delete-sweep-outline"
+              aria-label="Limpar tudo em Alunos adicionados" :disabled="loteOcupado || !linhasManuais.length">Limpar tudo</v-btn>
+          </template>
+          <v-card title="Limpar alunos adicionados?">
+            <v-card-text>As linhas desta tabela serão removidas do lote.</v-card-text>
+            <v-card-actions>
+              <v-spacer />
+              <v-btn @click="dialogLimparAdicionados = false">Cancelar</v-btn>
+              <v-btn color="error" @click="limparAdicionados">Limpar tudo</v-btn>
+            </v-card-actions>
+          </v-card>
+        </v-dialog>
+      </div>
     </section>
-    <div class="mt-3 d-flex flex-wrap ga-2">
-      <v-btn variant="text" prepend-icon="mdi-plus" :disabled="loteOcupado" @click="adicionarLinhaManual">Adicionar linha</v-btn>
-      <v-dialog v-model="dialogLimparLote" max-width="440" aria-label="Limpar lote de alunos">
-        <template #activator="{ props }">
-          <v-btn v-bind="props" variant="text" color="error" prepend-icon="mdi-delete-sweep-outline"
-            :disabled="loteOcupado || (!linhasManuais.length && !linhasPendentes.length && !arquivoImportacaoNome)">Limpar tudo</v-btn>
-        </template>
-        <v-card title="Limpar lote de alunos?">
-          <v-card-text>As linhas pendentes e os alunos ainda não cadastrados serão removidos do lote.</v-card-text>
-          <v-card-actions>
-            <v-spacer />
-            <v-btn @click="dialogLimparLote = false">Cancelar</v-btn>
-            <v-btn color="error" @click="limparLote">Limpar tudo</v-btn>
-          </v-card-actions>
-        </v-card>
-      </v-dialog>
-    </div>
     <section v-if="arquivoImportacaoNome" class="mt-5">
-      <h2 id="titulo-pendencias-alunos" class="text-subtitle-1 font-weight-bold mb-1">
+      <h2 id="titulo-pendencias-alunos" tabindex="-1" class="text-subtitle-1 font-weight-bold mb-1">
         Pendentes para revisão ({{ linhasPendentes.length }})
       </h2>
       <p v-if="linhasPendentes.length" class="text-body-2 text-medium-emphasis mb-2">Corrija os campos destacados e pressione Enter ou clique em Adicionar.</p>
@@ -114,7 +117,7 @@
             <th class="lote-col-matricula" role="columnheader">Matrícula</th>
             <th class="lote-col-acoes" role="columnheader">Ações</th>
           </tr></thead>
-          <tbody role="rowgroup">
+          <tbody role="rowgroup" @keydown="navegarCelulas">
             <tr v-for="linha in linhasPendentes" :key="linha.id" role="row"
               @keydown.enter.prevent="corrigirLinhaImportada(linha)">
               <td role="cell" data-label="Chamada">
@@ -148,6 +151,20 @@
         </v-table>
       </div>
       <p v-else class="text-body-2 text-medium-emphasis">Nenhuma linha pendente.</p>
+      <v-dialog v-model="dialogLimparPendentes" max-width="440" aria-label="Limpar pendentes para revisão">
+        <template #activator="{ props }">
+          <v-btn v-bind="props" variant="text" color="error" prepend-icon="mdi-delete-sweep-outline" class="mt-3"
+            aria-label="Limpar tudo em Pendentes para revisão" :disabled="loteOcupado || !linhasPendentes.length">Limpar tudo</v-btn>
+        </template>
+        <v-card title="Limpar pendentes para revisão?">
+          <v-card-text>As linhas desta tabela serão removidas do lote.</v-card-text>
+          <v-card-actions>
+            <v-spacer />
+            <v-btn @click="dialogLimparPendentes = false">Cancelar</v-btn>
+            <v-btn color="error" @click="limparPendentes">Limpar tudo</v-btn>
+          </v-card-actions>
+        </v-card>
+      </v-dialog>
     </section>
     <v-alert v-if="convitesManuais.length" type="success" variant="tonal" class="mt-4">
       <div class="font-weight-bold mb-2">Convites gerados</div>
@@ -203,7 +220,8 @@ const inputImportacao = ref(null)
 const arquivoImportacaoNome = ref('')
 const linhasPendentes = ref([])
 const erroRevisao = ref('')
-const dialogLimparLote = ref(false)
+const dialogLimparAdicionados = ref(false)
+const dialogLimparPendentes = ref(false)
 let proximaLinhaLote = 0
 
 function adicionarLinhaManual() {
@@ -329,13 +347,53 @@ async function focarPendencia(linha) {
   document.getElementById(`pendencia-${campo}-${linha.id}`)?.focus()
 }
 
-function limparLote() {
+function navegarCelulas(evento) {
+  const campo = evento.target
+  if (!(campo instanceof HTMLInputElement) || evento.isComposing ||
+      evento.altKey || evento.ctrlKey || evento.metaKey || evento.shiftKey) return
+
+  const celula = campo.closest('td')
+  const linha = celula?.parentElement
+  if (!linha) return
+  let indiceLinha = linha.sectionRowIndex
+  let indiceColuna = celula.cellIndex
+  switch (evento.key) {
+    case 'ArrowUp': indiceLinha--; break
+    case 'ArrowDown': indiceLinha++; break
+    case 'ArrowLeft':
+      if (campo.selectionStart !== 0 || campo.selectionEnd !== 0) return
+      indiceColuna--
+      break
+    case 'ArrowRight':
+      if (campo.selectionStart !== campo.value.length || campo.selectionEnd !== campo.value.length) return
+      indiceColuna++
+      break
+    default: return
+  }
+
+  const destino = evento.currentTarget.rows[indiceLinha]?.cells[indiceColuna]?.querySelector('input:not(:disabled)')
+  if (!destino) return
+
+  evento.preventDefault()
+  destino.focus()
+  if (evento.key === 'ArrowLeft') destino.setSelectionRange(0, 0)
+  if (evento.key === 'ArrowRight') destino.setSelectionRange(destino.value.length, destino.value.length)
+}
+
+async function limparAdicionados() {
   linhasManuais.value = []
+  erroManual.value = null
+  dialogLimparAdicionados.value = false
+  await nextTick()
+  document.getElementById('adicionar-linha-aluno')?.focus()
+}
+
+async function limparPendentes() {
   linhasPendentes.value = []
   erroRevisao.value = ''
-  arquivoImportacaoNome.value = ''
-  erroManual.value = null
-  dialogLimparLote.value = false
+  dialogLimparPendentes.value = false
+  await nextTick()
+  document.getElementById('titulo-pendencias-alunos')?.focus()
 }
 
 function abrirSeletorImportacao() {
@@ -429,7 +487,7 @@ async function salvarCadastroManual() {
 
 .lote-lista-scroll {
   overflow-y: auto;
-  max-height: clamp(9rem, 30vh, 18rem);
+  max-height: clamp(12rem, 44vh, 24rem);
   border: 1px solid rgba(var(--v-theme-on-surface), 0.18);
   border-radius: 6px;
 }

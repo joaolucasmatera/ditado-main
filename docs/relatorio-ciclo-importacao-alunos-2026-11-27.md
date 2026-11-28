@@ -43,3 +43,9 @@ O build e os dois E2Es de cadastro passaram no preview isolado com a API sintét
 ## Espaçamento das linhas
 
 O estilo de `CadastroAlunos.vue` acrescenta 6 px acima e abaixo dos campos nas duas tabelas em desktop. O build passou, e o Playwright confirmou 13 px entre caixas de linhas consecutivas em 1015 px, pelo menos três linhas visíveis na revisão e ausência de overflow horizontal em 390 px. O preview 5196 serve o build atualizado com a API existente.
+
+## Navegação, limpeza por lista e prévia Word
+
+As duas tabelas aceitam setas acima e abaixo na mesma coluna, e setas laterais nas extremidades do texto. **Alunos adicionados** mostra mais linhas antes da rolagem. Cada tabela tem confirmação própria para **Limpar tudo**, limitada às suas linhas e preservando o restante do lote e os convites emitidos.
+
+A correção da API reconhece **Nº chamada**. A prévia do DOCX enviado para validação leu 35 linhas, 30 válidas e 5 pendentes, sem cadastrar alunos. O pacote original não integra o repositório. Os builds passaram. Os 24 testes da API e o roteiro Playwright com a API sintética já existente passaram, incluindo CSV, DOC, DOCX, navegação e limpeza independente.

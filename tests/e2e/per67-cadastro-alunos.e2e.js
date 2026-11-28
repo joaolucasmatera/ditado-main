@@ -25,7 +25,7 @@ async function run() {
   const { token } = await api('POST', '/Usuarios/login', 200, { login, senha });
   const [{ escolaId }] = await api('GET', '/Usuarios/contexto-escolar', 200, undefined, token);
 
-  const browser = await chromium.launch({ channel: 'chrome', headless: true, executablePath: E2E_CHROME_PATH, E2E_LISTAS_WORD: listasWord });
+  const browser = await chromium.launch({ channel: 'chrome', headless: true, executablePath: E2E_CHROME_PATH });
   try {
     const page = await browser.newPage();
     page.setDefaultTimeout(20000);
@@ -137,7 +137,7 @@ async function run() {
         await expect(lista).toBeVisible();
         await expect.poll(() => lista.evaluate(elemento => getComputedStyle(elemento).overflowY === 'auto' &&
           elemento.clientWidth >= 270 && elemento.scrollWidth <= elemento.clientWidth)).toBe(true);
-        if (largura === 390)
+        if (largura === 390 && lista === listaPendentes)
           expect(await lista.evaluate(elemento => elemento.scrollHeight > elemento.clientHeight)).toBe(true);
       }
       expect(await cadastro.evaluate(elemento => elemento.scrollWidth <= elemento.clientWidth)).toBe(true);
@@ -149,6 +149,26 @@ async function run() {
 
     const chamadaPendente = linha => listaPendentes.getByLabel(`Chamada, linha ${linha} do arquivo`, { exact: true });
     await expect(listaPendentes.getByLabel('Matrícula, linha 5 do arquivo')).toHaveValue('00045');
+    const nomeAdicionado = linha => adicionados.getByLabel('Nome, linha ' + linha, { exact: true });
+    const matriculaAdicionada = linha => adicionados.getByLabel('Matrícula, linha ' + linha, { exact: true });
+    await nomeAdicionado(1).press('ArrowDown');
+    await expect(nomeAdicionado(2)).toBeFocused();
+    await nomeAdicionado(2).press('Home');
+    await nomeAdicionado(2).press('ArrowRight');
+    await expect(nomeAdicionado(2)).toBeFocused();
+    await nomeAdicionado(2).press('End');
+    await nomeAdicionado(2).press('ArrowRight');
+    await expect(matriculaAdicionada(2)).toBeFocused();
+    await matriculaAdicionada(2).press('ArrowUp');
+    await expect(matriculaAdicionada(1)).toBeFocused();
+    await chamadaPendente(5).press('ArrowDown');
+    await expect(chamadaPendente(6)).toBeFocused();
+    await chamadaPendente(6).press('ArrowRight');
+    const nomePendente = listaPendentes.getByLabel('Nome, linha 6 do arquivo', { exact: true });
+    await expect(nomePendente).toBeFocused();
+    await nomePendente.press('ArrowLeft');
+    await expect(chamadaPendente(6)).toBeFocused();
+    await chamadaPendente(6).press('ArrowUp');
     await expect(chamadaPendente(5)).toBeFocused();
     await expect(chamadaPendente(5)).toHaveValue('');
     await expect(chamadaPendente(5)).toHaveAttribute('aria-invalid', 'true');
@@ -195,8 +215,10 @@ async function run() {
 
     await csv('numero_chamada,matricula,nome\n20,00060,Aluno descartado\n0,00061,Pendência descartada\n');
     await expect(adicionados.getByLabel('Nome, linha 1', { exact: true })).toHaveValue('Aluno descartado');
-    const limpar = cadastro.getByRole('button', { name: 'Limpar tudo', exact: true });
-    const confirmacaoLimpar = page.getByRole('dialog', { name: 'Limpar lote de alunos' });
+    const limpar = cadastro.getByRole('button', { name: 'Limpar tudo em Alunos adicionados', exact: true });
+    const limparPendentes = cadastro.getByRole('button', { name: 'Limpar tudo em Pendentes para revisão', exact: true });
+    const confirmacaoLimpar = page.getByRole('dialog', { name: 'Limpar alunos adicionados' });
+    const confirmarLimpezaPendentes = page.getByRole('dialog', { name: 'Limpar pendentes para revisão' });
     await limpar.click();
     await confirmacaoLimpar.getByRole('button', { name: 'Cancelar' }).click();
     await expect(adicionados).toBeVisible();
@@ -204,7 +226,14 @@ async function run() {
     await limpar.click();
     await confirmacaoLimpar.getByRole('button', { name: 'Limpar tudo', exact: true }).click();
     await expect(cadastro.getByText('Nenhum aluno adicionado.')).toBeVisible();
+    await expect(listaPendentes).toBeVisible();
+    await cadastro.getByRole('button', { name: 'Adicionar linha' }).click();
+    await nomeAdicionado(1).fill('Aluno preservado');
+    await limparPendentes.click();
+    await confirmarLimpezaPendentes.getByRole('button', { name: 'Limpar tudo', exact: true }).click();
     await expect(listaPendentes).toHaveCount(0);
+    await expect(nomeAdicionado(1)).toHaveValue('Aluno preservado');
+    await adicionados.getByRole('button', { name: 'Excluir aluno da linha 1' }).click();
     await expect(cadastro.getByText(`E${escolaId}-T${turma.id}-N015`, { exact: false })).toBeVisible();
     assert.equal(pedidos.length, 8);
 
@@ -219,6 +248,9 @@ async function run() {
         await expect(listaPendentes.getByLabel('Nome, linha 4 do arquivo', { exact: true })).toHaveValue('');
         await limpar.click();
         await confirmacaoLimpar.getByRole('button', { name: 'Limpar tudo', exact: true }).click();
+        await expect(listaPendentes).toBeVisible();
+        await limparPendentes.click();
+        await confirmarLimpezaPendentes.getByRole('button', { name: 'Limpar tudo', exact: true }).click();
         await expect(listaPendentes).toHaveCount(0);
       }
       console.log('PASS: DOC e DOCX com duas linhas válidas e campos vazios para revisão.');
@@ -244,7 +276,7 @@ async function run() {
     await confirmar.click();
     await expect(cadastro.getByText(`E${escolaId}-T${turma.id}-N022`, { exact: false })).toBeVisible();
     assert.deepEqual(pedidos.slice(8).map(p => p.numeroChamada), [21, 22, 22]);
-    console.log('PASS: cadastro manual, CSV com matrícula, Enter e foco, rolagem, exclusões, limpeza local e reenvio após erro.');
+    console.log('PASS: cadastro manual, CSV com matrícula, setas, Enter e foco, rolagem, exclusões, limpeza independente e reenvio após erro.');
   } finally {
     await browser.close();
   }
