@@ -349,7 +349,8 @@ async function focarPendencia(linha) {
 function navegarCelulas(evento) {
   const campo = evento.target
   if (!(campo instanceof HTMLInputElement) || evento.isComposing ||
-      evento.altKey || evento.ctrlKey || evento.metaKey || evento.shiftKey) return
+      evento.altKey || evento.metaKey || evento.shiftKey) return
+  if (evento.ctrlKey && evento.key !== 'ArrowLeft' && evento.key !== 'ArrowRight') return
 
   const celula = campo.closest('td')
   const linha = celula?.parentElement
