@@ -547,15 +547,20 @@ async function salvarCadastroManual() {
 
   .lote-tabela tbody tr {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
-    gap: 6px 10px;
-    padding: 8px 10px;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr);
+    align-items: stretch;
+    gap: 10px 12px;
+    padding: 12px 10px;
     border-bottom: 1px solid rgba(var(--v-theme-on-surface), 0.12);
   }
 
   .lote-tabela tbody td {
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-start;
     min-width: 0;
     height: auto;
+    min-height: 4.4rem;
     padding: 0;
     border-bottom: 0;
   }
@@ -563,13 +568,20 @@ async function salvarCadastroManual() {
   .lote-tabela td[data-label]::before {
     content: attr(data-label);
     display: block;
-    margin-bottom: 2px;
+    margin-bottom: 4px;
+    line-height: 1rem;
     font-weight: 600;
     font-size: 0.75rem;
   }
 
   .lote-celula-matricula { grid-column: 1; }
-  .lote-celula-acoes { grid-column: 2; align-self: end; }
+  .lote-celula-acoes {
+    grid-column: 2;
+    justify-content: flex-end;
+    flex-direction: row !important;
+    align-items: flex-end;
+    gap: 4px;
+  }
 }
 
 </style>
