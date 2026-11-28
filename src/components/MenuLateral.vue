@@ -22,7 +22,10 @@
       <v-list-item-title class="text-white font-weight-bold text-body-1">
         {{ authStore.usuario?.nome || 'Administrador Temporário' }}
       </v-list-item-title>
-      <v-list-item-subtitle class="text-grey-lighten-1 text-body-2">
+      <v-list-item-subtitle
+        v-if="!authStore.ehAluno"
+        class="text-grey-lighten-1 text-body-2"
+      >
         {{ authStore.usuario?.login || 'admin@sga.com' }}
       </v-list-item-subtitle>
     </v-list-item>
