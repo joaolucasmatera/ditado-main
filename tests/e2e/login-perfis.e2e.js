@@ -99,7 +99,7 @@ async function run() {
       await page.getByLabel('Nome da nova escola').fill('Escola sintética');
       const cadastroResponse = page.waitForResponse(response => response.url().endsWith('/Usuarios/cadastro-professor'));
       await page.getByRole('button', { name: 'Criar Conta', exact: true }).click();
-      await expect((await cadastroResponse)).toBeOK();
+      expect((await cadastroResponse).status()).toBe(201);
       await expect(page.getByRole('heading', { name: 'Solicitação enviada com sucesso!' })).toBeVisible();
       const pendencias = await page.evaluate(async () => {
         const response = await fetch('/api/Usuarios/solicitacoes-pendentes');
