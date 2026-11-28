@@ -119,7 +119,7 @@
                 <v-radio label="Selecionar escola existente" value="SelecionarExistente" />
               </v-radio-group>
               <v-text-field v-if="escola.opcao === 'CriarNova'" v-model="escola.nome" aria-label="Nome da nova escola" label="Nome da nova escola" variant="outlined" :rules="[regras.obrigatorio]" />
-              <v-text-field v-else v-model.number="escola.id" aria-label="ID da escola existente" label="ID da escola existente" type="number" variant="outlined" :rules="[regras.obrigatorio]" />
+              <v-select v-else v-model="escola.id" aria-label="Escola existente" label="Escolha sua escola" :items="escolasDisponiveis" item-title="nome" item-value="escolaId" variant="outlined" :loading="carregandoEscolas" :disabled="carregandoEscolas" :no-data-text="erroEscolas || 'Nenhuma escola disponível'" :rules="[regras.obrigatorio]" />
               <p class="text-caption text-grey-darken-1">Escola nova: vínculo ativo como administrador da escola. Escola existente: cadastro pendente até aprovação.</p>
             </div>
 
@@ -194,7 +194,7 @@
 </template>
 
 <script setup>
-import { ref, watch } from 'vue'
+import { ref, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { usuarioService } from '@/services/usuarioService'
 
@@ -217,6 +217,9 @@ const confirmacaoEnviada = ref(false)
 const formulario = ref(null)
 const perfil = ref('professor')
 const escola = ref({ opcao: 'CriarNova', nome: '', id: null })
+const escolasDisponiveis = ref([])
+const carregandoEscolas = ref(false)
+const erroEscolas = ref('')
 
 const regras = {
   obrigatorio: v => !!v || 'Campo obrigatório',
@@ -224,6 +227,20 @@ const regras = {
   senhaMinima: v => v.length >= 6 || 'Senha deve ter no mínimo 6 caracteres',
   senhasIguais: v => v === dados.value.senha || 'As senhas não conferem'
 }
+
+async function carregarEscolas() {
+  carregandoEscolas.value = true
+  erroEscolas.value = ''
+  try {
+    escolasDisponiveis.value = await usuarioService.listarEscolasDisponiveis()
+  } catch {
+    erroEscolas.value = 'Não foi possível carregar as escolas.'
+  } finally {
+    carregandoEscolas.value = false
+  }
+}
+
+onMounted(carregarEscolas)
 
 async function cadastrar() {
   if (sucesso.value) return

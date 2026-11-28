@@ -125,6 +125,11 @@ export const usuarioService = {
     return response.data
   },
 
+  async listarEscolasDisponiveis() {
+    const response = await api.get('/Usuarios/escolas-disponiveis')
+    return response.data || []
+  },
+
   async solicitarAcessoAluno(dados) {
     const response = await api.post('/Usuarios/solicitar-acesso-aluno', dados)
     return response.data
