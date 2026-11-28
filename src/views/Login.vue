@@ -194,6 +194,10 @@ function selecionarPerfil(novoPerfil) {
   if (perfil.value === novoPerfil) return
   limparFormulario()
   perfil.value = novoPerfil
+  router.replace({
+    name: 'Login',
+    query: novoPerfil === 'aluno' ? { perfil: 'aluno' } : {}
+  })
 }
 
 function abrirCadastro() {
