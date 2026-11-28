@@ -66,11 +66,11 @@
                 <v-text-field v-model="linha.nome" :aria-label="`Nome, linha ${indice + 1}`"
                   density="compact" variant="outlined" hide-details :disabled="loteOcupado" />
               </td>
-              <td role="cell" data-label="Matrícula" class="lote-celula-larga">
+              <td role="cell" data-label="Matrícula" class="lote-celula-matricula">
                 <v-text-field v-model="linha.matricula" :aria-label="`Matrícula, linha ${indice + 1}`"
                   density="compact" variant="outlined" hide-details :disabled="loteOcupado" />
               </td>
-              <td role="cell" class="lote-celula-larga">
+              <td role="cell" class="lote-celula-acoes">
                 <v-btn icon="mdi-delete-outline" size="small" variant="text" color="error" :disabled="loteOcupado"
                   :aria-label="`Excluir aluno da linha ${indice + 1}`" @click="removerLinhaManual(indice)" />
               </td>
@@ -80,7 +80,7 @@
       </div>
       <p v-else class="text-body-2 text-medium-emphasis">Nenhum aluno adicionado.</p>
       <div class="mt-3 d-flex flex-wrap ga-2">
-        <v-btn id="adicionar-linha-aluno" variant="text" prepend-icon="mdi-plus" :disabled="loteOcupado" @click="adicionarLinhaManual">Adicionar linha</v-btn>
+        <v-btn id="adicionar-linha-aluno" variant="text" prepend-icon="mdi-plus" :disabled="loteOcupado" @click="adicionarLinhaManual">Adicionar aluno</v-btn>
         <v-dialog v-model="dialogLimparAdicionados" max-width="440" aria-label="Limpar alunos adicionados">
           <template #activator="{ props }">
             <v-btn v-bind="props" variant="text" color="error" prepend-icon="mdi-delete-sweep-outline"
@@ -145,13 +145,13 @@
                   :aria-describedby="!nomeValido(linha.nome.trim()) ? 'validacao-nome' : undefined"
                   :aria-label="`Nome, linha ${linha.linha} do arquivo`" density="compact" variant="outlined" hide-details :disabled="loteOcupado" />
               </td>
-              <td role="cell" data-label="Matrícula" class="lote-celula-larga">
+              <td role="cell" data-label="Matrícula" class="lote-celula-matricula">
                 <v-text-field v-model="linha.matricula" :id="`pendencia-matricula-${linha.id}`"
                   :error="!matriculaValida(linha.matricula.trim())" :aria-invalid="!matriculaValida(linha.matricula.trim())"
                   :aria-describedby="!matriculaValida(linha.matricula.trim()) ? 'validacao-matricula' : undefined"
                   :aria-label="`Matrícula, linha ${linha.linha} do arquivo`" density="compact" variant="outlined" hide-details :disabled="loteOcupado" />
               </td>
-              <td role="cell" class="lote-celula-larga">
+              <td role="cell" class="lote-celula-acoes">
                 <div class="d-flex align-center ga-1">
                   <v-btn size="small" color="primary" variant="tonal" :disabled="loteOcupado"
                     @keydown.enter.stop @click="corrigirLinhaImportada(linha)">Adicionar</v-btn>
@@ -178,6 +178,9 @@
       </p>
     </v-alert>
     <v-alert v-if="erroManual" type="error" variant="tonal" class="mt-4">{{ erroManual }}</v-alert>
+    <v-alert v-if="cadastrosPendentes" type="warning" variant="tonal" class="mt-4" role="status">
+      Alguns cadastros ficaram pendentes, favor revisar dados.
+    </v-alert>
 
     <div class="d-flex justify-end mt-5">
       <v-btn id="confirmar-lote-alunos" color="primary" variant="flat" class="text-none"
@@ -212,6 +215,7 @@ const erroTurmaManual = ref(null)
 const linhasManuais = ref([])
 const convitesManuais = ref([])
 const erroManual = ref(null)
+const cadastrosPendentes = ref(false)
 const salvandoManual = ref(false)
 const importandoAlunos = ref(false)
 const loteOcupado = computed(() => salvandoManual.value || importandoAlunos.value)
@@ -441,6 +445,7 @@ function validarLinhaLote(linha, numeroLinha) {
 async function salvarCadastroManual() {
   if (loteOcupado.value) return
   erroManual.value = null
+  cadastrosPendentes.value = false
   if (!manualTurmaId.value) {
     erroManual.value = 'Selecione uma turma para cadastrar os alunos.'
     return
@@ -472,6 +477,7 @@ async function salvarCadastroManual() {
     const resposta = erro.response?.data
     const validacao = Object.values(resposta?.errors ?? {}).flat().join(' ')
     erroManual.value = resposta?.mensagem || validacao || 'Não foi possível cadastrar todos os alunos.'
+    cadastrosPendentes.value = linhasManuais.value.length > 0
   } finally {
     salvandoManual.value = false
   }
@@ -562,9 +568,8 @@ async function salvarCadastroManual() {
     font-size: 0.75rem;
   }
 
-  .lote-celula-larga {
-    grid-column: 1 / -1;
-  }
+  .lote-celula-matricula { grid-column: 1; }
+  .lote-celula-acoes { grid-column: 2; align-self: end; }
 }
 
 </style>

@@ -75,7 +75,7 @@ async function run() {
     await page.getByRole('option', { name: turma.nome, exact: true }).click();
     await confirmar.click();
     await expect(cadastro.getByText('Informe o nome na linha 1.')).toBeVisible();
-    await cadastro.getByRole('button', { name: 'Adicionar linha' }).click();
+    await cadastro.getByRole('button', { name: 'Adicionar aluno' }).click();
     const nomePrimeiro = cadastro.getByLabel('Nome, linha 1', { exact: true });
     const matriculaPrimeiro = cadastro.getByLabel('Matrícula, linha 1', { exact: true });
     await cadastro.getByLabel('Nome, linha 2', { exact: true }).fill('Segundo aluno de teste');
@@ -240,7 +240,7 @@ async function run() {
     await confirmacaoLimpar.getByRole('button', { name: 'Limpar tudo', exact: true }).click();
     await expect(cadastro.getByText('Nenhum aluno adicionado.')).toBeVisible();
     await expect(listaPendentes).toBeVisible();
-    await cadastro.getByRole('button', { name: 'Adicionar linha' }).click();
+      await cadastro.getByRole('button', { name: 'Adicionar aluno' }).click();
     await nomeAdicionado(1).fill('Aluno preservado');
     await limparPendentes.click();
     await confirmarLimpezaPendentes.getByRole('button', { name: 'Limpar tudo', exact: true }).click();
@@ -276,12 +276,13 @@ async function run() {
       ? route.fulfill({ status: 400, json: { errors: { Nome: ['Erro de validação retornado pela API.'] } } })
       : route.continue());
     for (const [linha, numeroChamada, nome] of [[1, 21, 'Aluno confirmado'], [2, 22, 'Aluno com erro de API']]) {
-      await cadastro.getByRole('button', { name: 'Adicionar linha' }).click();
+      await cadastro.getByRole('button', { name: 'Adicionar aluno' }).click();
       await cadastro.getByLabel(`Nome, linha ${linha}`, { exact: true }).fill(nome);
       await cadastro.getByLabel(`Número da chamada, linha ${linha}`, { exact: true }).fill(String(numeroChamada));
     }
     await confirmar.click();
     await expect(cadastro.getByText('Erro de validação retornado pela API.')).toBeVisible();
+    await expect(cadastro.getByText('Alguns cadastros ficaram pendentes, favor revisar dados.')).toBeVisible();
     await expect(cadastro.getByText(`E${escolaId}-T${turma.id}-N021`, { exact: false })).toBeVisible();
     await expect(cadastro.getByLabel('Nome, linha 1', { exact: true })).toHaveValue('Aluno com erro de API');
     await expect(cadastro.getByLabel('Nome, linha 2', { exact: true })).toHaveCount(0);

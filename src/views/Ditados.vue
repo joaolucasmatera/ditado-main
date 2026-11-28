@@ -228,14 +228,20 @@
               :to="`/cadastro-ditado/${item.id}`"
               @click.stop
             />
-            <v-btn
-              icon="mdi-delete"
-              size="small"
-              variant="text"
-              color="error"
-              :disabled="!podeDelete(item)"
-              @click="deletarDitado(item)"
-            />
+            <v-tooltip :text="podeDelete(item) ? 'Excluir ditado' : 'Você só pode excluir ditados criados por você.'" location="top">
+              <template #activator="{ props }">
+                <span v-bind="props">
+                  <v-btn
+                    icon="mdi-delete"
+                    size="small"
+                    variant="text"
+                    color="error"
+                    :disabled="!podeDelete(item)"
+                    @click="deletarDitado(item)"
+                  />
+                </span>
+              </template>
+            </v-tooltip>
           </div>
         </template>
 
