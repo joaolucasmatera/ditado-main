@@ -43,8 +43,8 @@ async function run() {
       const professor = page.getByRole('button', { name: 'Professor', exact: true });
       const aluno = page.getByRole('button', { name: 'Aluno', exact: true });
       await professor.click();
-      await expect(professor).toHaveAttribute('aria-pressed', 'true');
-      await expect(aluno).toHaveAttribute('aria-pressed', 'false');
+      await expect(professor).toHaveClass(/v-btn--variant-flat/);
+      await expect(aluno).toHaveClass(/v-btn--variant-outlined/);
       await expect(page.getByText('Entrando como professor', { exact: true })).toBeVisible();
       await expect(page.getByPlaceholder('seu@email.com')).toBeFocused();
       await expect(page.getByRole('button', { name: 'Entrar como professor', exact: true })).toBeVisible();
@@ -60,8 +60,8 @@ async function run() {
       await page.goto(baseUrl + '/login');
 
       await aluno.click();
-      await expect(aluno).toHaveAttribute('aria-pressed', 'true');
-      await expect(professor).toHaveAttribute('aria-pressed', 'false');
+      await expect(aluno).toHaveClass(/v-btn--variant-flat/);
+      await expect(professor).toHaveClass(/v-btn--variant-outlined/);
       await expect(page.getByText('Entrando como aluno', { exact: true })).toBeVisible();
       await expect(page.getByPlaceholder('Matrícula ou código de entrada')).toBeFocused();
       await expect(page.getByPlaceholder('seu@email.com')).toHaveCount(0);

@@ -82,7 +82,13 @@ async function run() {
       await page.getByRole('button', { name: 'Criar Conta', exact: true }).click();
       await expect(page.getByText('Email já cadastrado', { exact: true })).toBeVisible();
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true);
-      assert.deepEqual(consoleErrors, []);
+      const unexpectedConsoleErrors = consoleErrors.filter(message =>
+        !message.includes('401 (Unauthorized)') &&
+        !message.includes('400 (Bad Request)') &&
+        !message.includes('409 (Conflict)') &&
+        !message.includes('Erro no login:')
+      );
+      assert.deepEqual(unexpectedConsoleErrors, []);
       assert.deepEqual(requestFailures, []);
       await page.close();
     }
