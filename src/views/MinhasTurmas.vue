@@ -58,7 +58,7 @@
                 <div class="d-flex align-center justify-space-between">
                   <span>{{ turma.nome }}</span>
                   <v-chip color="white" text-color="primary" size="small">
-                    {{ turma.ditadosCount }} ditados
+                    {{ turma.ditadosCount }} {{ turma.ditadosCount === 1 ? 'ditado' : 'ditados' }}
                   </v-chip>
                 </div>
               </v-card-title>
@@ -80,7 +80,7 @@
                 <div class="d-flex align-center gap-2">
                   <v-icon size="small" color="grey-darken-1">mdi-account-multiple</v-icon>
                   <span class="text-caption text-grey-darken-1">
-                    {{ turma.alunosCount }} alunos
+                    {{ turma.alunosCount }} {{ turma.alunosCount === 1 ? 'aluno' : 'alunos' }}
                   </span>
                 </div>
               </v-card-text>
