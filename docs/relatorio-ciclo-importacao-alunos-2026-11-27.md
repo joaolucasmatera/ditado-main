@@ -30,3 +30,12 @@ O botão **Cadastrar alunos** em **Gerenciar Usuários** abre `/usuarios/cadastr
 Em telas pequenas, o menu lateral abre sobre o conteúdo para que o cadastro aproveite a largura disponível.
 
 O build e os dois E2Es de cadastro passaram no preview isolado com a API sintética. A validação cobriu o link de entrada, os formatos visíveis, o retorno a Usuários, a revisão em 390 px e desktop e a criação de turma pela página.
+
+## Ajustes da página e importação do Word
+
+- **Cadastrar alunos** aparece na barra superior enquanto a página está aberta. O bloco de turma e importação ficou mais compacto e informa que uma lista de chamada pode criar várias contas de uma vez.
+- **Alunos adicionados** aparece acima de **Pendentes para revisão**. A revisão tem mais altura e destaca os campos inválidos com borda vermelha. As correções continuam disponíveis por Enter ou **Adicionar**, com foco automático na próxima pendência.
+- O endpoint de prévia lê a primeira tabela do Word com cabeçalhos de chamada e nome. A coluna de matrícula é opcional e mantém os zeros à esquerda. Suporta Word 97–2003 (DOC) e DOCX, além de CSV, XLS e XLSX. A prévia mantém os limites de 10 MB e 1000 linhas.
+- Os ajustes da página estão em `CadastroAlunos.vue` e `BarraSuperior.vue`. A API usa `TabelaChamada.cs` na prévia atual. O Swagger descreve os dois tipos Word no mesmo endpoint.
+- Build do frontend e da imagem da API aprovados. A suíte `Cor01ControllerTests` passou com 22 testes. Os dois E2Es passaram em 5198 com a API em 5093 e MySQL sintético dedicado. O roteiro de importação usou `E2E_LISTAS_WORD` apontando para `Ditado.Testes/Fixtures/ImportacaoAlunos` no backend e enviou DOC e DOCX pelo seletor de arquivos.
+- A instância 5196 segue com a API anterior. A revisão automática bloqueou a troca que reutilizaria credenciais de um contêiner existente. O preview da revisão usa um banco de teste separado.

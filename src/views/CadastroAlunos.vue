@@ -1,19 +1,18 @@
 <template>
   <div class="cadastro-alunos">
-    <header class="mb-5">
+    <header class="mb-3">
       <v-btn :to="{ name: 'Usuarios' }" variant="text" prepend-icon="mdi-arrow-left"
-        class="text-none ml-n3 mb-2" :disabled="loteOcupado">Voltar para usuários</v-btn>
-      <h1 class="text-h5 text-md-h4 font-weight-bold mb-2">Cadastrar alunos</h1>
+        class="text-none ml-n3 mb-1" :disabled="loteOcupado">Voltar para usuários</v-btn>
       <p class="text-body-2 text-medium-emphasis">
-        Digite o nome e o número da chamada de cada aluno ou importe uma planilha. A matrícula é opcional.
+        Digite o nome e o número da chamada de cada aluno. A matrícula é opcional.
       </p>
     </header>
-    <section class="bg-surface border rounded-lg pa-4 pa-md-5 mb-6" aria-label="Turma e importação">
-      <div class="d-flex flex-column flex-sm-row align-sm-start ga-2 mb-4">
-        <v-select v-model="manualTurmaId" :items="turmasManuais" item-title="nome" item-value="id" label="Turma" variant="outlined" no-data-text="Nenhuma turma ativa disponível" hide-details="auto" :loading="carregandoTurmas" :disabled="loteOcupado || carregandoTurmas" />
+    <section class="bg-surface border rounded-lg pa-3 pa-sm-4 mb-4" aria-label="Turma e importação">
+      <div class="d-flex flex-column flex-sm-row align-sm-center ga-2 mb-3">
+        <v-select v-model="manualTurmaId" :items="turmasManuais" item-title="nome" item-value="id" label="Turma" variant="outlined" density="compact" no-data-text="Nenhuma turma ativa disponível" hide-details="auto" :loading="carregandoTurmas" :disabled="loteOcupado || carregandoTurmas" />
         <v-dialog v-model="dialogCriarTurmaManual" max-width="500" :persistent="salvandoTurmaManual" aria-label="Criar nova turma">
           <template #activator="{ props }">
-            <v-btn v-bind="props" :disabled="loteOcupado || carregandoTurmas" variant="outlined" prepend-icon="mdi-plus" class="text-none mt-sm-2" @click="prepararTurmaManual">
+            <v-btn v-bind="props" :disabled="loteOcupado || carregandoTurmas" variant="outlined" prepend-icon="mdi-plus" class="text-none" @click="prepararTurmaManual">
               Criar nova turma
             </v-btn>
           </template>
@@ -36,59 +35,16 @@
           </v-card>
         </v-dialog>
       </div>
-      <input ref="inputImportacao" type="file" accept=".csv,.xls,.xlsx" class="d-none" @change="aoSelecionarImportacao" />
-      <div class="d-flex flex-wrap align-center ga-3">
+      <input ref="inputImportacao" type="file" accept=".csv,.xls,.xlsx,.doc,.docx" class="d-none" @change="aoSelecionarImportacao" />
+      <p class="text-body-2 mb-2">Você também pode importar a lista de chamada da turma para criar várias contas de alunos de uma vez só.</p>
+      <div class="d-flex flex-wrap align-center ga-2">
         <v-btn type="button" variant="outlined" prepend-icon="mdi-file-upload" :disabled="salvandoManual"
           :loading="importandoAlunos" aria-describedby="formatos-importacao" @click="abrirSeletorImportacao">Selecionar arquivo</v-btn>
         <span class="text-body-2 text-grey-darken-1 text-break">{{ arquivoImportacaoNome || 'Nenhum arquivo selecionado' }}</span>
       </div>
-      <p id="formatos-importacao" class="text-body-2 text-medium-emphasis mt-2">Use um arquivo CSV, XLS ou XLSX.</p>
+      <p id="formatos-importacao" class="text-body-2 text-medium-emphasis mt-2">Use um arquivo CSV, XLS, XLSX, DOC ou DOCX.</p>
     </section>
 
-    <section v-if="arquivoImportacaoNome" class="mb-4">
-      <h2 id="titulo-pendencias-alunos" class="text-subtitle-1 font-weight-bold mb-1">
-        Pendentes para revisão ({{ linhasPendentes.length }})
-      </h2>
-      <div v-if="linhasPendentes.length" class="lote-lista-scroll" role="region"
-        aria-labelledby="titulo-pendencias-alunos" tabindex="0">
-        <v-table density="compact" class="lote-tabela">
-          <thead role="rowgroup"><tr role="row">
-            <th class="lote-col-chamada" role="columnheader">Chamada</th><th role="columnheader">Nome</th>
-            <th class="lote-col-matricula" role="columnheader">Matrícula</th><th role="columnheader">Pendências</th>
-            <th class="lote-col-acoes" role="columnheader">Ações</th>
-          </tr></thead>
-          <tbody role="rowgroup">
-            <tr v-for="linha in linhasPendentes" :key="linha.id" role="row"
-              @keydown.enter.prevent="corrigirLinhaImportada(linha)">
-              <td role="cell" data-label="Chamada">
-                <v-text-field v-model="linha.numeroChamada" :id="`pendencia-chamada-${linha.id}`" inputmode="numeric"
-                  :aria-label="`Chamada, linha ${linha.linha} da planilha`" density="compact" variant="outlined" hide-details :disabled="loteOcupado" />
-              </td>
-              <td role="cell" data-label="Nome">
-                <v-text-field v-model="linha.nome" :id="`pendencia-nome-${linha.id}`"
-                  :aria-label="`Nome, linha ${linha.linha} da planilha`" density="compact" variant="outlined" hide-details :disabled="loteOcupado" />
-              </td>
-              <td role="cell" data-label="Matrícula" class="lote-celula-larga">
-                <v-text-field v-model="linha.matricula" :id="`pendencia-matricula-${linha.id}`"
-                  :aria-label="`Matrícula, linha ${linha.linha} da planilha`" density="compact" variant="outlined" hide-details :disabled="loteOcupado" />
-              </td>
-              <td role="cell" data-label="Pendências" class="lote-celula-larga text-body-2">
-                <span role="status">Linha {{ linha.linha }}. {{ linha.pendencias.join(' ') }}</span>
-              </td>
-              <td role="cell" class="lote-celula-larga">
-                <div class="d-flex align-center ga-1">
-                  <v-btn size="small" color="primary" variant="tonal" :disabled="loteOcupado"
-                    @keydown.enter.stop @click="corrigirLinhaImportada(linha)">Adicionar</v-btn>
-                  <v-btn icon="mdi-delete-outline" size="small" variant="text" color="error" :disabled="loteOcupado"
-                    :aria-label="`Excluir pendência da linha ${linha.linha}`" @keydown.enter.stop @click="removerPendencia(linha)" />
-                </div>
-              </td>
-            </tr>
-          </tbody>
-        </v-table>
-      </div>
-      <p v-else class="text-body-2 text-medium-emphasis">Nenhuma linha pendente.</p>
-    </section>
     <section>
       <h2 id="titulo-alunos-adicionados" class="text-subtitle-1 font-weight-bold mb-1">
         Alunos adicionados ({{ linhasManuais.length }})
@@ -141,6 +97,58 @@
         </v-card>
       </v-dialog>
     </div>
+    <section v-if="arquivoImportacaoNome" class="mt-5">
+      <h2 id="titulo-pendencias-alunos" class="text-subtitle-1 font-weight-bold mb-1">
+        Pendentes para revisão ({{ linhasPendentes.length }})
+      </h2>
+      <p v-if="linhasPendentes.length" class="text-body-2 text-medium-emphasis mb-2">Corrija os campos destacados e pressione Enter ou clique em Adicionar.</p>
+      <span id="validacao-chamada" class="d-sr-only">Informe um número inteiro de 1 a 999.</span>
+      <span id="validacao-nome" class="d-sr-only">Informe um nome de 3 a 200 caracteres.</span>
+      <span id="validacao-matricula" class="d-sr-only">A matrícula deve ter até 20 caracteres.</span>
+      <span role="status" class="d-sr-only">{{ erroRevisao }}</span>
+      <div v-if="linhasPendentes.length" class="lote-lista-scroll lote-lista-scroll--pendentes" role="region"
+        aria-labelledby="titulo-pendencias-alunos" tabindex="0">
+        <v-table density="compact" class="lote-tabela">
+          <thead role="rowgroup"><tr role="row">
+            <th class="lote-col-chamada" role="columnheader">Chamada</th><th role="columnheader">Nome</th>
+            <th class="lote-col-matricula" role="columnheader">Matrícula</th>
+            <th class="lote-col-acoes" role="columnheader">Ações</th>
+          </tr></thead>
+          <tbody role="rowgroup">
+            <tr v-for="linha in linhasPendentes" :key="linha.id" role="row"
+              @keydown.enter.prevent="corrigirLinhaImportada(linha)">
+              <td role="cell" data-label="Chamada">
+                <v-text-field v-model="linha.numeroChamada" :id="`pendencia-chamada-${linha.id}`"
+                  :error="lerNumeroChamada(linha.numeroChamada) === null" :aria-invalid="lerNumeroChamada(linha.numeroChamada) === null"
+                  :aria-describedby="lerNumeroChamada(linha.numeroChamada) === null ? 'validacao-chamada' : undefined" inputmode="numeric"
+                  :aria-label="`Chamada, linha ${linha.linha} do arquivo`" density="compact" variant="outlined" hide-details :disabled="loteOcupado" />
+              </td>
+              <td role="cell" data-label="Nome">
+                <v-text-field v-model="linha.nome" :id="`pendencia-nome-${linha.id}`"
+                  :error="!nomeValido(linha.nome.trim())" :aria-invalid="!nomeValido(linha.nome.trim())"
+                  :aria-describedby="!nomeValido(linha.nome.trim()) ? 'validacao-nome' : undefined"
+                  :aria-label="`Nome, linha ${linha.linha} do arquivo`" density="compact" variant="outlined" hide-details :disabled="loteOcupado" />
+              </td>
+              <td role="cell" data-label="Matrícula" class="lote-celula-larga">
+                <v-text-field v-model="linha.matricula" :id="`pendencia-matricula-${linha.id}`"
+                  :error="!matriculaValida(linha.matricula.trim())" :aria-invalid="!matriculaValida(linha.matricula.trim())"
+                  :aria-describedby="!matriculaValida(linha.matricula.trim()) ? 'validacao-matricula' : undefined"
+                  :aria-label="`Matrícula, linha ${linha.linha} do arquivo`" density="compact" variant="outlined" hide-details :disabled="loteOcupado" />
+              </td>
+              <td role="cell" class="lote-celula-larga">
+                <div class="d-flex align-center ga-1">
+                  <v-btn size="small" color="primary" variant="tonal" :disabled="loteOcupado"
+                    @keydown.enter.stop @click="corrigirLinhaImportada(linha)">Adicionar</v-btn>
+                  <v-btn icon="mdi-delete-outline" size="small" variant="text" color="error" :disabled="loteOcupado"
+                    :aria-label="`Excluir pendência da linha ${linha.linha}`" @keydown.enter.stop @click="removerPendencia(linha)" />
+                </div>
+              </td>
+            </tr>
+          </tbody>
+        </v-table>
+      </div>
+      <p v-else class="text-body-2 text-medium-emphasis">Nenhuma linha pendente.</p>
+    </section>
     <v-alert v-if="convitesManuais.length" type="success" variant="tonal" class="mt-4">
       <div class="font-weight-bold mb-2">Convites gerados</div>
       <div v-for="convite in convitesManuais" :key="convite.id">
@@ -194,6 +202,7 @@ const loteOcupado = computed(() => salvandoManual.value || importandoAlunos.valu
 const inputImportacao = ref(null)
 const arquivoImportacaoNome = ref('')
 const linhasPendentes = ref([])
+const erroRevisao = ref('')
 const dialogLimparLote = ref(false)
 let proximaLinhaLote = 0
 
@@ -258,6 +267,7 @@ async function salvarTurmaManual(validacao) {
 async function previsualizarImportacao(arquivo) {
   if (loteOcupado.value) return
   importandoAlunos.value = true
+  erroRevisao.value = ''
   erroManual.value = null
   let primeiraPendencia
   try {
@@ -276,7 +286,7 @@ async function previsualizarImportacao(arquivo) {
     }
     arquivoImportacaoNome.value = arquivo.name
   } catch (erro) {
-    erroManual.value = erro.response?.data?.mensagem || 'Não foi possível ler a planilha.'
+    erroManual.value = erro.response?.data?.mensagem || 'Não foi possível ler o arquivo.'
   } finally {
     importandoAlunos.value = false
   }
@@ -287,8 +297,8 @@ async function corrigirLinhaImportada(linha) {
   if (loteOcupado.value) return
   const dados = normalizarLinhaLote(linha)
   const pendencia = validarLinhaLote(dados, linha.linha)
+  erroRevisao.value = pendencia ?? ''
   if (pendencia) {
-    linha.pendencias = [pendencia]
     await focarPendencia(linha)
     return
   }
@@ -301,6 +311,7 @@ async function removerPendencia(linha) {
   if (loteOcupado.value) return
   const indice = linhasPendentes.value.findIndex(item => item.id === linha.id)
   if (indice < 0) return
+  erroRevisao.value = ''
   linhasPendentes.value.splice(indice, 1)
   await focarPendencia(linhasPendentes.value[indice] ?? linhasPendentes.value[0])
 }
@@ -313,14 +324,15 @@ async function focarPendencia(linha) {
   }
   const dados = normalizarLinhaLote(linha)
   const campo = dados.numeroChamada === null ? 'chamada'
-    : dados.nome.length < 3 || dados.nome.length > 200 ? 'nome'
-      : dados.matricula.length > 20 ? 'matricula' : 'chamada'
+    : !nomeValido(dados.nome) ? 'nome'
+      : !matriculaValida(dados.matricula) ? 'matricula' : 'chamada'
   document.getElementById(`pendencia-${campo}-${linha.id}`)?.focus()
 }
 
 function limparLote() {
   linhasManuais.value = []
   linhasPendentes.value = []
+  erroRevisao.value = ''
   arquivoImportacaoNome.value = ''
   erroManual.value = null
   dialogLimparLote.value = false
@@ -350,13 +362,21 @@ function normalizarLinhaLote(linha) {
   }
 }
 
+function nomeValido(nome) {
+  return nome.length >= 3 && nome.length <= 200
+}
+
+function matriculaValida(matricula) {
+  return matricula.length <= 20
+}
+
 function validarLinhaLote(linha, numeroLinha) {
   if (!linha.nome) return `Informe o nome na linha ${numeroLinha}.`
-  if (linha.nome.length < 3 || linha.nome.length > 200)
+  if (!nomeValido(linha.nome))
     return `O nome na linha ${numeroLinha} deve ter de 3 a 200 caracteres.`
   if (linha.numeroChamada === null)
     return `Informe um número da chamada inteiro de 1 a 999 na linha ${numeroLinha}.`
-  if (linha.matricula.length > 20) return `A matrícula na linha ${numeroLinha} deve ter até 20 caracteres.`
+  if (!matriculaValida(linha.matricula)) return `A matrícula na linha ${numeroLinha} deve ter até 20 caracteres.`
   return null
 }
 
@@ -412,6 +432,10 @@ async function salvarCadastroManual() {
   max-height: clamp(9rem, 30vh, 18rem);
   border: 1px solid rgba(var(--v-theme-on-surface), 0.18);
   border-radius: 6px;
+}
+
+.lote-lista-scroll--pendentes {
+  max-height: clamp(14rem, 49vh, 26rem);
 }
 
 .lote-tabela :deep(.v-table__wrapper) {

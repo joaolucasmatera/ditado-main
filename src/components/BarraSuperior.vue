@@ -5,7 +5,7 @@
       class="ml-2"
     ></v-app-bar-nav-icon>
 
-    <v-toolbar-title class="text-h6 font-weight-bold text-grey-darken-3">
+    <v-toolbar-title :tag="route.name === 'CadastroAlunos' ? 'h1' : 'div'" class="text-h6 font-weight-bold text-grey-darken-3">
       {{ tituloPagina }}
     </v-toolbar-title>
 
@@ -27,7 +27,7 @@ const tituloPagina = computed(() => {
   const titulos = {
     'Perfil': 'Editar Perfil',
     'Usuarios': 'Gerenciar Usuários',
-    'CadastroAlunos': 'Gerenciar Usuários',
+    'CadastroAlunos': 'Cadastrar alunos',
     'Ditados': 'Ditados',
     'Turmas': 'Turmas',
     'MinhasTurmas': 'Minhas Turmas',

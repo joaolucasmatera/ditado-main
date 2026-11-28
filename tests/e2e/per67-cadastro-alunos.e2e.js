@@ -1,8 +1,9 @@
 const assert = require('node:assert/strict');
 const { randomUUID } = require('node:crypto');
+const { join } = require('node:path');
 const { chromium, expect } = require('playwright/test');
 
-const { E2E_API_URL: apiUrl, E2E_BASE_URL: baseUrl, E2E_CHROME_PATH } = process.env;
+const { E2E_API_URL: apiUrl, E2E_BASE_URL: baseUrl, E2E_CHROME_PATH, E2E_LISTAS_WORD: listasWord } = process.env;
 
 async function api(method, route, status, data, token) {
   const response = await fetch(apiUrl + route, {
@@ -24,7 +25,7 @@ async function run() {
   const { token } = await api('POST', '/Usuarios/login', 200, { login, senha });
   const [{ escolaId }] = await api('GET', '/Usuarios/contexto-escolar', 200, undefined, token);
 
-  const browser = await chromium.launch({ channel: 'chrome', headless: true, executablePath: E2E_CHROME_PATH });
+  const browser = await chromium.launch({ channel: 'chrome', headless: true, executablePath: E2E_CHROME_PATH, E2E_LISTAS_WORD: listasWord });
   try {
     const page = await browser.newPage();
     page.setDefaultTimeout(20000);
@@ -43,9 +44,11 @@ async function run() {
     await abrir.click();
     await expect(page).toHaveURL(baseUrl + '/usuarios/cadastrar-alunos');
     const cadastro = page.locator('.cadastro-alunos');
-    await expect(cadastro.getByRole('heading', { name: 'Cadastrar alunos', exact: true })).toBeVisible();
-    await expect(cadastro.getByText('Use um arquivo CSV, XLS ou XLSX.', { exact: true })).toBeVisible();
-    await expect(cadastro.locator('input[type=file]')).toHaveAttribute('accept', '.csv,.xls,.xlsx');
+    await expect(page.getByRole('banner').getByRole('heading', { level: 1, name: 'Cadastrar alunos', exact: true })).toBeVisible();
+    await expect(cadastro.getByRole('heading', { name: 'Cadastrar alunos', exact: true })).toHaveCount(0);
+    await expect(cadastro.getByText('Você também pode importar a lista de chamada da turma para criar várias contas de alunos de uma vez só.')).toBeVisible();
+    await expect(cadastro.getByText('Use um arquivo CSV, XLS, XLSX, DOC ou DOCX.', { exact: true })).toBeVisible();
+    await expect(cadastro.locator('input[type=file]')).toHaveAttribute('accept', '.csv,.xls,.xlsx,.doc,.docx');
     const turmaSelect = cadastro.getByRole('combobox', { name: 'Turma' });
     const confirmar = cadastro.getByRole('button', { name: 'Confirmar cadastro' });
     await expect(turmaSelect).toBeEnabled();
@@ -111,20 +114,23 @@ async function run() {
       '08,00043,Bruno de teste',
       '09,M-44,Carla de teste',
       '2.5,00045,Daniel de teste',
-      'texto,00046,Elisa de teste',
+      'texto,00046,',
       ',00047,Fabio de teste',
       '1000,00048,Gael de teste',
       ',00049,Hugo de teste',
     ].join('\n'));
     const pendentes = cadastro.getByRole('region', { name: 'Pendentes para revisão (5)' });
     const adicionados = cadastro.getByRole('region', { name: /Alunos adicionados/ });
-    await expect(pendentes.getByRole('columnheader')).toHaveText(['Chamada', 'Nome', 'Matrícula', 'Pendências', 'Ações']);
+    await expect(pendentes.getByRole('columnheader')).toHaveText(['Chamada', 'Nome', 'Matrícula', 'Ações']);
     await expect(adicionados.getByRole('columnheader')).toHaveText(['Chamada', 'Nome', 'Matrícula', 'Ações']);
     await expect(adicionados.getByLabel('Número da chamada, linha 1')).toHaveValue('7');
     await expect(adicionados.getByLabel('Nome, linha 1', { exact: true })).toHaveValue('Ana de teste');
     await expect(adicionados.getByLabel('Matrícula, linha 1', { exact: true })).toHaveValue('00042');
 
     const listaPendentes = cadastro.getByRole('region', { name: /Pendentes para revisão/ });
+    expect(await adicionados.evaluate(elemento =>
+      Boolean(elemento.compareDocumentPosition(document.getElementById('titulo-pendencias-alunos')) &
+        Node.DOCUMENT_POSITION_FOLLOWING))).toBe(true);
     for (const largura of [390, 1280]) {
       await page.setViewportSize({ width: largura, height: 850 });
       for (const lista of [listaPendentes, adicionados]) {
@@ -135,25 +141,43 @@ async function run() {
           expect(await lista.evaluate(elemento => elemento.scrollHeight > elemento.clientHeight)).toBe(true);
       }
       expect(await cadastro.evaluate(elemento => elemento.scrollWidth <= elemento.clientWidth)).toBe(true);
+      if (largura === 1280)
+        expect(await listaPendentes.evaluate(elemento =>
+          elemento.clientHeight >= elemento.querySelector('thead').offsetHeight +
+            3 * elemento.querySelector('tbody tr').offsetHeight)).toBe(true);
     }
 
-    const chamadaPendente = linha => listaPendentes.getByLabel(`Chamada, linha ${linha} da planilha`, { exact: true });
-    await expect(listaPendentes.getByLabel('Matrícula, linha 5 da planilha')).toHaveValue('00045');
+    const chamadaPendente = linha => listaPendentes.getByLabel(`Chamada, linha ${linha} do arquivo`, { exact: true });
+    await expect(listaPendentes.getByLabel('Matrícula, linha 5 do arquivo')).toHaveValue('00045');
     await expect(chamadaPendente(5)).toBeFocused();
+    await expect(chamadaPendente(5)).toHaveValue('');
+    await expect(chamadaPendente(5)).toHaveAttribute('aria-invalid', 'true');
+    await expect(chamadaPendente(5)).toHaveAccessibleDescription('Informe um número inteiro de 1 a 999.');
+    await expect(listaPendentes.getByLabel('Matrícula, linha 5 do arquivo')).toHaveAttribute('aria-invalid', 'false');
     await chamadaPendente(5).fill('12.5');
     await chamadaPendente(5).press('Enter');
-    await expect(listaPendentes.getByText('Linha 5. Informe um número da chamada inteiro de 1 a 999 na linha 5.')).toBeVisible();
+    await expect(cadastro.getByRole('status').filter({ hasText: 'Informe um número da chamada inteiro de 1 a 999 na linha 5.' })).toHaveCount(1);
     await expect(chamadaPendente(5)).toBeFocused();
     assert.equal(pedidos.length, 2);
     for (const [linha, chamada] of [[5, '12'], [6, '13'], [7, '14']]) {
       await expect(chamadaPendente(linha)).toBeFocused();
       await chamadaPendente(linha).fill(chamada);
+      await expect(chamadaPendente(linha)).toHaveAttribute('aria-invalid', 'false');
       await chamadaPendente(linha).press('Enter');
+      if (linha === 6) {
+        const nome = listaPendentes.getByLabel('Nome, linha 6 do arquivo', { exact: true });
+        await expect(nome).toBeFocused();
+        await expect(nome).toHaveValue('');
+        await expect(nome).toHaveAttribute('aria-invalid', 'true');
+        await nome.fill('Elisa de teste');
+        await expect(nome).toHaveAttribute('aria-invalid', 'false');
+        await nome.press('Enter');
+      }
       await expect(chamadaPendente(linha)).toHaveCount(0);
       await expect(chamadaPendente(linha + 1)).toBeFocused();
     }
     await chamadaPendente(8).fill('15');
-    await listaPendentes.getByRole('row').filter({ has: page.getByLabel('Chamada, linha 8 da planilha', { exact: true }) })
+    await listaPendentes.getByRole('row').filter({ has: page.getByLabel('Chamada, linha 8 do arquivo', { exact: true }) })
       .getByRole('button', { name: 'Adicionar', exact: true }).click();
     await expect(chamadaPendente(9)).toBeFocused();
     await listaPendentes.getByRole('button', { name: 'Excluir pendência da linha 9' }).click();
@@ -183,6 +207,23 @@ async function run() {
     await expect(listaPendentes).toHaveCount(0);
     await expect(cadastro.getByText(`E${escolaId}-T${turma.id}-N015`, { exact: false })).toBeVisible();
     assert.equal(pedidos.length, 8);
+
+    if (listasWord) {
+      for (const extensao of ['doc', 'docx']) {
+        await arquivo.setInputFiles(join(listasWord, 'chamada.' + extensao));
+        await expect(cadastro.getByText('chamada.' + extensao, { exact: true })).toBeVisible();
+        await expect(adicionados.getByLabel('Nome, linha 1', { exact: true })).toHaveValue('Ana de Teste');
+        await expect(adicionados.getByLabel('Matrícula, linha 1', { exact: true })).toHaveValue('00042');
+        await expect(adicionados.getByLabel('Nome, linha 2', { exact: true })).toHaveValue('João de Teste');
+        await expect(chamadaPendente(4)).toHaveAttribute('aria-invalid', 'true');
+        await expect(listaPendentes.getByLabel('Nome, linha 4 do arquivo', { exact: true })).toHaveValue('');
+        await limpar.click();
+        await confirmacaoLimpar.getByRole('button', { name: 'Limpar tudo', exact: true }).click();
+        await expect(listaPendentes).toHaveCount(0);
+      }
+      console.log('PASS: DOC e DOCX com duas linhas válidas e campos vazios para revisão.');
+      assert.equal(pedidos.length, 8);
+    }
 
     let recusarUltimo = true;
     await page.route('**/Usuarios/alunos-manual', route => route.request().method() === 'POST' &&
