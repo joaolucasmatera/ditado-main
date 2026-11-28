@@ -197,7 +197,11 @@ function selecionarPerfil(novoPerfil) {
 }
 
 function abrirCadastro() {
-  if (perfil.value !== 'aluno' || primeiroAcesso.value) return
+  if (perfil.value === 'professor') {
+    router.push({ name: 'Cadastro' })
+    return
+  }
+  if (primeiroAcesso.value) return
   primeiroAcesso.value = true
   primeiroAcessoEtapa.value = false
   pin.value = ''
