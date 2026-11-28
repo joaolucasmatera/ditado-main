@@ -3,7 +3,7 @@
     v-model="drawerLocal"
     :rail="rail"
     :temporary="mobile"
-    permanent
+    :permanent="!mobile"
     class="menu-lateral"
     color="#3d4f5c"
     width="260"

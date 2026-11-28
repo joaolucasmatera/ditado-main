@@ -27,6 +27,7 @@ const tituloPagina = computed(() => {
   const titulos = {
     'Perfil': 'Editar Perfil',
     'Usuarios': 'Gerenciar Usuários',
+    'CadastroAlunos': 'Gerenciar Usuários',
     'Ditados': 'Ditados',
     'Turmas': 'Turmas',
     'MinhasTurmas': 'Minhas Turmas',

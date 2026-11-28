@@ -29,9 +29,9 @@ async function run() {
     await page.getByRole('button', { name: 'Entrar como professor', exact: true }).click();
     await page.waitForURL('**/professor');
     await page.goto(baseUrl + '/usuarios');
-    await page.getByRole('button', { name: 'Cadastrar alunos', exact: true }).click();
+    await page.getByRole('link', { name: 'Cadastrar alunos', exact: true }).click();
 
-    const cadastro = page.getByRole('dialog').filter({ has: page.getByText('Cadastro manual de alunos', { exact: true }) });
+    const cadastro = page.locator('.cadastro-alunos');
     const nomeAluno = cadastro.getByLabel('Nome, linha 1', { exact: true });
     await nomeAluno.fill('Aluno de teste');
     await cadastro.getByLabel('Número da chamada, linha 1').fill('1');
@@ -66,9 +66,11 @@ async function run() {
     assert.equal(respostaAluno.status(), 200);
     assert.equal(respostaAluno.request().postDataJSON().turmaId, turma.id);
     await expect(cadastro.getByText('Convites gerados', { exact: true })).toBeVisible();
-    await cadastro.getByRole('button', { name: 'Fechar', exact: true }).click();
-    await page.getByRole('button', { name: 'Cadastrar alunos', exact: true }).click();
-    await cadastro.getByRole('combobox', { name: 'Turma', exact: true }).press('ArrowDown');
+    await cadastro.getByRole('link', { name: 'Voltar para usuários', exact: true }).click();
+    await page.getByRole('link', { name: 'Cadastrar alunos', exact: true }).click();
+    const seletorTurma = cadastro.getByRole('combobox', { name: 'Turma', exact: true });
+    await expect(seletorTurma).toBeEnabled();
+    await seletorTurma.press('ArrowDown');
     await page.getByRole('option', { name: '5º Ano A', exact: true }).click();
     await expect(cadastro.getByText('5º Ano A', { exact: true })).toBeVisible();
     console.log('PASS: criar e selecionar turma sem perder o cadastro, confirmar aluno e selecionar turma existente.');

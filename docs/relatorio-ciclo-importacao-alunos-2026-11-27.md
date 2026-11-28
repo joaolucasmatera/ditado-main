@@ -22,3 +22,11 @@ Preview em `http://127.0.0.1:5195/usuarios`, com API na porta 5091 e MySQL sint�
 - `npm run build` passou no frontend. `node tests/e2e/per67-cadastro-alunos.e2e.js` validou cadastro manual, CSV com matrícula incluindo zeros iniciais, três correções por Enter, botão Adicionar, rolagem em 390 px e desktop, exclusão, confirmação de limpeza e retomada após falha parcial.
 - `node tests/e2e/turma-cadastro-manual.e2e.js` confirmou a criação e seleção automática da turma e o vínculo do aluno cadastrado.
 - A cobertura nova da importação usou CSV. As portas compartilhadas 5173 e 5174 seguiram atendidas pelas imagens anteriores.
+
+## Página de cadastro
+
+O botão **Cadastrar alunos** em **Gerenciar Usuários** abre `/usuarios/cadastrar-alunos`, com retorno à lista de usuários. Professores e administradores continuam selecionando a turma, importando, revisando e confirmando o lote no mesmo fluxo. O texto junto ao botão de importação informa os formatos CSV, XLS e XLSX. A página reutiliza a API revisada na PER-43.
+
+Em telas pequenas, o menu lateral abre sobre o conteúdo para que o cadastro aproveite a largura disponível.
+
+O build e os dois E2Es de cadastro passaram no preview isolado com a API sintética. A validação cobriu o link de entrada, os formatos visíveis, o retorno a Usuários, a revisão em 390 px e desktop e a criação de turma pela página.

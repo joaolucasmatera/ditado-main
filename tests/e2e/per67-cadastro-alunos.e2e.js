@@ -39,18 +39,24 @@ async function run() {
     await page.getByRole('button', { name: 'Entrar como professor' }).click();
     await page.waitForURL('**/professor');
     await page.goto(baseUrl + '/usuarios');
-    const abrir = page.getByRole('button', { name: 'Cadastrar alunos', exact: true });
+    const abrir = page.getByRole('link', { name: 'Cadastrar alunos', exact: true });
     await abrir.click();
-    const dialog = page.getByRole('dialog').filter({ hasText: 'Cadastro manual de alunos' });
-    const turmaSelect = dialog.getByRole('combobox', { name: 'Turma' });
-    const confirmar = dialog.getByRole('button', { name: 'Confirmar cadastro' });
+    await expect(page).toHaveURL(baseUrl + '/usuarios/cadastrar-alunos');
+    const cadastro = page.locator('.cadastro-alunos');
+    await expect(cadastro.getByRole('heading', { name: 'Cadastrar alunos', exact: true })).toBeVisible();
+    await expect(cadastro.getByText('Use um arquivo CSV, XLS ou XLSX.', { exact: true })).toBeVisible();
+    await expect(cadastro.locator('input[type=file]')).toHaveAttribute('accept', '.csv,.xls,.xlsx');
+    const turmaSelect = cadastro.getByRole('combobox', { name: 'Turma' });
+    const confirmar = cadastro.getByRole('button', { name: 'Confirmar cadastro' });
+    await expect(turmaSelect).toBeEnabled();
     await turmaSelect.press('ArrowDown');
     await expect(page.getByText('Nenhuma turma ativa disponível', { exact: true })).toBeVisible();
     await page.keyboard.press('Escape');
     await confirmar.click();
-    await expect(dialog.getByText('Selecione uma turma para cadastrar os alunos.')).toBeVisible();
+    await expect(cadastro.getByText('Selecione uma turma para cadastrar os alunos.')).toBeVisible();
     assert.equal(pedidos.length, 0);
-    await dialog.getByRole('button', { name: 'Fechar', exact: true }).click();
+    await cadastro.getByRole('link', { name: 'Voltar para usuários', exact: true }).click();
+    await expect(page).toHaveURL(baseUrl + '/usuarios');
 
     const turma = await api('POST', '/Turmas', 201, {
       nome: 'Turma de teste PER-67', serie: 3, anoLetivo: 2026, escolaId, professorResponsavelId: professor.id
@@ -61,42 +67,43 @@ async function run() {
     assert.ok(Object.keys(recusa.errors ?? {}).some(campo => campo.toLowerCase() === 'nome'),
       'A API deve indicar que o nome de dois caracteres é inválido.');
     await abrir.click();
+    await expect(turmaSelect).toBeEnabled();
     await turmaSelect.press('ArrowDown');
     await page.getByRole('option', { name: turma.nome, exact: true }).click();
     await confirmar.click();
-    await expect(dialog.getByText('Informe o nome na linha 1.')).toBeVisible();
-    await dialog.getByRole('button', { name: 'Adicionar linha' }).click();
-    const nomePrimeiro = dialog.getByLabel('Nome, linha 1', { exact: true });
-    const matriculaPrimeiro = dialog.getByLabel('Matrícula, linha 1', { exact: true });
-    await dialog.getByLabel('Nome, linha 2', { exact: true }).fill('Segundo aluno de teste');
-    const primeira = dialog.getByLabel('Número da chamada, linha 1', { exact: true });
-    const segunda = dialog.getByLabel('Número da chamada, linha 2', { exact: true });
+    await expect(cadastro.getByText('Informe o nome na linha 1.')).toBeVisible();
+    await cadastro.getByRole('button', { name: 'Adicionar linha' }).click();
+    const nomePrimeiro = cadastro.getByLabel('Nome, linha 1', { exact: true });
+    const matriculaPrimeiro = cadastro.getByLabel('Matrícula, linha 1', { exact: true });
+    await cadastro.getByLabel('Nome, linha 2', { exact: true }).fill('Segundo aluno de teste');
+    const primeira = cadastro.getByLabel('Número da chamada, linha 1', { exact: true });
+    const segunda = cadastro.getByLabel('Número da chamada, linha 2', { exact: true });
     await primeira.fill('001');
     await segunda.fill('999');
     await nomePrimeiro.fill(' 10 ');
     await confirmar.click();
-    await expect(dialog.getByText('O nome na linha 1 deve ter de 3 a 200 caracteres.')).toBeVisible();
+    await expect(cadastro.getByText('O nome na linha 1 deve ter de 3 a 200 caracteres.')).toBeVisible();
     assert.equal(pedidos.length, 0);
     await nomePrimeiro.fill('Primeiro aluno de teste');
     await matriculaPrimeiro.fill('1'.repeat(21));
     await confirmar.click();
-    await expect(dialog.getByText('A matrícula na linha 1 deve ter até 20 caracteres.')).toBeVisible();
+    await expect(cadastro.getByText('A matrícula na linha 1 deve ter até 20 caracteres.')).toBeVisible();
     assert.equal(pedidos.length, 0);
     await matriculaPrimeiro.fill('');
     for (const invalido of ['', 'teste', '0', '2.5', '1000', '1e2']) {
       await segunda.fill(invalido);
       await confirmar.click();
-      await expect(dialog.getByText('Informe um número da chamada inteiro de 1 a 999 na linha 2.')).toBeVisible();
+      await expect(cadastro.getByText('Informe um número da chamada inteiro de 1 a 999 na linha 2.')).toBeVisible();
       assert.equal(pedidos.length, 0);
     }
     await segunda.fill('999');
     await confirmar.click();
-    await expect(dialog.getByText('Convites gerados', { exact: true })).toBeVisible();
-    await expect(dialog.getByText(`E${escolaId}-T${turma.id}-N001`, { exact: false })).toBeVisible();
-    await expect(dialog.getByText(`E${escolaId}-T${turma.id}-N999`, { exact: false })).toBeVisible();
+    await expect(cadastro.getByText('Convites gerados', { exact: true })).toBeVisible();
+    await expect(cadastro.getByText(`E${escolaId}-T${turma.id}-N001`, { exact: false })).toBeVisible();
+    await expect(cadastro.getByText(`E${escolaId}-T${turma.id}-N999`, { exact: false })).toBeVisible();
     assert.deepEqual(pedidos.map(p => [p.numeroChamada, p.turmaId, p.matricula]), [[1, turma.id, ''], [999, turma.id, '']]);
 
-    const arquivo = dialog.locator('input[type=file]');
+    const arquivo = cadastro.locator('input[type=file]');
     const csv = (texto) => arquivo.setInputFiles({ name: 'chamada.csv', mimeType: 'text/csv', buffer: Buffer.from(texto) });
     await csv([
       'numero_chamada,matricula,nome',
@@ -109,25 +116,25 @@ async function run() {
       '1000,00048,Gael de teste',
       ',00049,Hugo de teste',
     ].join('\n'));
-    const pendentes = dialog.getByRole('region', { name: 'Pendentes para revisão (5)' });
-    const adicionados = dialog.getByRole('region', { name: /Alunos adicionados/ });
+    const pendentes = cadastro.getByRole('region', { name: 'Pendentes para revisão (5)' });
+    const adicionados = cadastro.getByRole('region', { name: /Alunos adicionados/ });
     await expect(pendentes.getByRole('columnheader')).toHaveText(['Chamada', 'Nome', 'Matrícula', 'Pendências', 'Ações']);
     await expect(adicionados.getByRole('columnheader')).toHaveText(['Chamada', 'Nome', 'Matrícula', 'Ações']);
     await expect(adicionados.getByLabel('Número da chamada, linha 1')).toHaveValue('7');
     await expect(adicionados.getByLabel('Nome, linha 1', { exact: true })).toHaveValue('Ana de teste');
     await expect(adicionados.getByLabel('Matrícula, linha 1', { exact: true })).toHaveValue('00042');
 
-    const listaPendentes = dialog.getByRole('region', { name: /Pendentes para revisão/ });
+    const listaPendentes = cadastro.getByRole('region', { name: /Pendentes para revisão/ });
     for (const largura of [390, 1280]) {
       await page.setViewportSize({ width: largura, height: 850 });
       for (const lista of [listaPendentes, adicionados]) {
         await expect(lista).toBeVisible();
-        expect(await lista.evaluate(elemento => getComputedStyle(elemento).overflowY === 'auto' &&
-          elemento.scrollWidth <= elemento.clientWidth)).toBe(true);
+        await expect.poll(() => lista.evaluate(elemento => getComputedStyle(elemento).overflowY === 'auto' &&
+          elemento.clientWidth >= 270 && elemento.scrollWidth <= elemento.clientWidth)).toBe(true);
         if (largura === 390)
           expect(await lista.evaluate(elemento => elemento.scrollHeight > elemento.clientHeight)).toBe(true);
       }
-      expect(await dialog.evaluate(elemento => elemento.scrollWidth <= elemento.clientWidth)).toBe(true);
+      expect(await cadastro.evaluate(elemento => elemento.scrollWidth <= elemento.clientWidth)).toBe(true);
     }
 
     const chamadaPendente = linha => listaPendentes.getByLabel(`Chamada, linha ${linha} da planilha`, { exact: true });
@@ -150,13 +157,13 @@ async function run() {
       .getByRole('button', { name: 'Adicionar', exact: true }).click();
     await expect(chamadaPendente(9)).toBeFocused();
     await listaPendentes.getByRole('button', { name: 'Excluir pendência da linha 9' }).click();
-    await expect(dialog.getByText('Nenhuma linha pendente.')).toBeVisible();
+    await expect(cadastro.getByText('Nenhuma linha pendente.')).toBeVisible();
     await expect(adicionados.getByLabel('Matrícula, linha 4', { exact: true })).toHaveValue('00045');
     await adicionados.getByRole('button', { name: 'Excluir aluno da linha 2' }).click();
     await expect(adicionados.getByLabel('Nome, linha 2', { exact: true })).toHaveValue('Carla de teste');
     await confirmar.click();
-    await expect(dialog.getByText(`E${escolaId}-T${turma.id}-N015`, { exact: false })).toBeVisible();
-    await expect(dialog.getByText(/12 — Daniel de teste — Matrícula: 00045/)).toBeVisible();
+    await expect(cadastro.getByText(`E${escolaId}-T${turma.id}-N015`, { exact: false })).toBeVisible();
+    await expect(cadastro.getByText(/12 — Daniel de teste — Matrícula: 00045/)).toBeVisible();
     assert.deepEqual(pedidos.slice(2).map(p => [p.numeroChamada, p.nome, p.matricula]), [
       [7, 'Ana de teste', '00042'], [9, 'Carla de teste', 'M-44'], [12, 'Daniel de teste', '00045'],
       [13, 'Elisa de teste', '00046'], [14, 'Fabio de teste', '00047'], [15, 'Gael de teste', '00048']
@@ -164,7 +171,7 @@ async function run() {
 
     await csv('numero_chamada,matricula,nome\n20,00060,Aluno descartado\n0,00061,Pendência descartada\n');
     await expect(adicionados.getByLabel('Nome, linha 1', { exact: true })).toHaveValue('Aluno descartado');
-    const limpar = dialog.getByRole('button', { name: 'Limpar tudo', exact: true });
+    const limpar = cadastro.getByRole('button', { name: 'Limpar tudo', exact: true });
     const confirmacaoLimpar = page.getByRole('dialog', { name: 'Limpar lote de alunos' });
     await limpar.click();
     await confirmacaoLimpar.getByRole('button', { name: 'Cancelar' }).click();
@@ -172,9 +179,9 @@ async function run() {
     await expect(listaPendentes).toBeVisible();
     await limpar.click();
     await confirmacaoLimpar.getByRole('button', { name: 'Limpar tudo', exact: true }).click();
-    await expect(dialog.getByText('Nenhum aluno adicionado.')).toBeVisible();
+    await expect(cadastro.getByText('Nenhum aluno adicionado.')).toBeVisible();
     await expect(listaPendentes).toHaveCount(0);
-    await expect(dialog.getByText(`E${escolaId}-T${turma.id}-N015`, { exact: false })).toBeVisible();
+    await expect(cadastro.getByText(`E${escolaId}-T${turma.id}-N015`, { exact: false })).toBeVisible();
     assert.equal(pedidos.length, 8);
 
     let recusarUltimo = true;
@@ -183,18 +190,18 @@ async function run() {
       ? route.fulfill({ status: 400, json: { errors: { Nome: ['Erro de validação retornado pela API.'] } } })
       : route.continue());
     for (const [linha, numeroChamada, nome] of [[1, 21, 'Aluno confirmado'], [2, 22, 'Aluno com erro de API']]) {
-      await dialog.getByRole('button', { name: 'Adicionar linha' }).click();
-      await dialog.getByLabel(`Nome, linha ${linha}`, { exact: true }).fill(nome);
-      await dialog.getByLabel(`Número da chamada, linha ${linha}`, { exact: true }).fill(String(numeroChamada));
+      await cadastro.getByRole('button', { name: 'Adicionar linha' }).click();
+      await cadastro.getByLabel(`Nome, linha ${linha}`, { exact: true }).fill(nome);
+      await cadastro.getByLabel(`Número da chamada, linha ${linha}`, { exact: true }).fill(String(numeroChamada));
     }
     await confirmar.click();
-    await expect(dialog.getByText('Erro de validação retornado pela API.')).toBeVisible();
-    await expect(dialog.getByText(`E${escolaId}-T${turma.id}-N021`, { exact: false })).toBeVisible();
-    await expect(dialog.getByLabel('Nome, linha 1', { exact: true })).toHaveValue('Aluno com erro de API');
-    await expect(dialog.getByLabel('Nome, linha 2', { exact: true })).toHaveCount(0);
+    await expect(cadastro.getByText('Erro de validação retornado pela API.')).toBeVisible();
+    await expect(cadastro.getByText(`E${escolaId}-T${turma.id}-N021`, { exact: false })).toBeVisible();
+    await expect(cadastro.getByLabel('Nome, linha 1', { exact: true })).toHaveValue('Aluno com erro de API');
+    await expect(cadastro.getByLabel('Nome, linha 2', { exact: true })).toHaveCount(0);
     recusarUltimo = false;
     await confirmar.click();
-    await expect(dialog.getByText(`E${escolaId}-T${turma.id}-N022`, { exact: false })).toBeVisible();
+    await expect(cadastro.getByText(`E${escolaId}-T${turma.id}-N022`, { exact: false })).toBeVisible();
     assert.deepEqual(pedidos.slice(8).map(p => p.numeroChamada), [21, 22, 22]);
     console.log('PASS: cadastro manual, CSV com matrícula, Enter e foco, rolagem, exclusões, limpeza local e reenvio após erro.');
   } finally {
