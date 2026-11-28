@@ -26,15 +26,20 @@
           </div>
 
           <div class="perfil-opcoes mb-6" role="group" aria-label="Escolha seu perfil">
-            <v-btn :variant="perfil === 'professor' ? 'flat' : 'outlined'" class="text-none" @click="selecionarPerfil('professor')">
+            <v-btn :color="perfil === 'professor' ? 'primary' : undefined" :variant="perfil === 'professor' ? 'flat' : 'outlined'"
+              :aria-pressed="perfil === 'professor'" class="text-none" @click="selecionarPerfil('professor')">
               Professor
             </v-btn>
-            <v-btn :variant="perfil === 'aluno' ? 'flat' : 'outlined'" class="text-none" @click="selecionarPerfil('aluno')">
+            <v-btn :color="perfil === 'aluno' ? 'primary' : undefined" :variant="perfil === 'aluno' ? 'flat' : 'outlined'"
+              :aria-pressed="perfil === 'aluno'" class="text-none" @click="selecionarPerfil('aluno')">
               Aluno
             </v-btn>
           </div>
 
           <v-form v-if="perfil" @submit.prevent="fazerLogin" ref="formulario">
+            <p class="text-body-2 text-medium-emphasis mb-4" role="status">
+              Entrando como {{ perfil === 'professor' ? 'professor' : 'aluno' }}
+            </p>
             <!-- Campo Login -->
             <div v-if="perfil === 'professor'" class="mb-6">
               <label class="text-body-2 text-grey-darken-2 mb-2 d-block">

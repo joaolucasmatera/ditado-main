@@ -14,14 +14,22 @@ async function run() {
       await expect(page.getByRole('button', { name: 'Aluno', exact: true })).toBeVisible();
       await expect(page.getByPlaceholder('seu@email.com')).toHaveCount(0);
 
-      await page.getByRole('button', { name: 'Professor', exact: true }).click();
+      const professor = page.getByRole('button', { name: 'Professor', exact: true });
+      const aluno = page.getByRole('button', { name: 'Aluno', exact: true });
+      await professor.click();
+      await expect(professor).toHaveAttribute('aria-pressed', 'true');
+      await expect(aluno).toHaveAttribute('aria-pressed', 'false');
+      await expect(page.getByText('Entrando como professor', { exact: true })).toBeVisible();
       await expect(page.getByPlaceholder('seu@email.com')).toBeFocused();
       await expect(page.getByRole('button', { name: 'Entrar como professor', exact: true })).toBeVisible();
       await expect(page.getByRole('link', { name: 'Cadastre-se', exact: true })).toHaveAttribute('href', '/cadastro');
       await page.getByRole('button', { name: 'Entrar como professor', exact: true }).click();
       await expect(page.getByText('Campo obrigatório', { exact: true }).first()).toBeVisible();
 
-      await page.getByRole('button', { name: 'Aluno', exact: true }).click();
+      await aluno.click();
+      await expect(aluno).toHaveAttribute('aria-pressed', 'true');
+      await expect(professor).toHaveAttribute('aria-pressed', 'false');
+      await expect(page.getByText('Entrando como aluno', { exact: true })).toBeVisible();
       await expect(page.getByPlaceholder('Matrícula ou código de entrada')).toBeFocused();
       await expect(page.getByPlaceholder('seu@email.com')).toHaveCount(0);
       await expect(page.getByText('Campo obrigatório', { exact: true })).toHaveCount(0);
@@ -29,9 +37,9 @@ async function run() {
       await expect(page.getByRole('button', { name: 'Entrar como aluno', exact: true })).toBeVisible();
       await page.getByRole('button', { name: 'Entrar como aluno', exact: true }).click();
       await expect(page.getByText('Campo obrigatório', { exact: true }).first()).toBeVisible();
-      await page.getByRole('button', { name: 'Professor', exact: true }).click();
+      await professor.click();
       await expect(page.getByText('Campo obrigatório', { exact: true })).toHaveCount(0);
-      await page.getByRole('button', { name: 'Aluno', exact: true }).click();
+      await aluno.click();
       await expect(page.getByText('Campo obrigatório', { exact: true })).toHaveCount(0);
       const cadastroAluno = page.getByRole('link', { name: 'Cadastre-se', exact: true });
       await expect(cadastroAluno).toHaveAttribute('href', '/login?perfil=aluno&primeiroAcesso=1');
