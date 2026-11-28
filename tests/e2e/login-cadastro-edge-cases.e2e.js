@@ -18,7 +18,8 @@ async function run() {
         const path = new URL(request.url()).pathname;
         const body = request.postDataJSON?.() || {};
         if (request.method() === 'POST' && path.endsWith('/Usuarios/login')) {
-          if (body.login === 'bad@mock.test') return route.fulfill({ status: 401, json: { mensagem: 'Credenciais inválidas' } });
+          if (body.login === 'bad@mock.test') return route.fulfill({ status: 400, json: { mensagem: 'Credenciais inválidas' } });
+          if (body.login === 'unauth@mock.test') return route.fulfill({ status: 401, json: { mensagem: 'Sessão não autorizada' } });
           return route.fulfill({ json: { token: 'edge-prof', usuario: { id: 1, nome: 'Professor', login: body.login, tipo: 2 } } });
         }
         if (request.method() === 'POST' && path.endsWith('/Usuarios/login-aluno')) {
@@ -47,6 +48,10 @@ async function run() {
       await page.getByPlaceholder('Digite sua senha').fill('senha');
       await page.getByRole('button', { name: 'Entrar como professor', exact: true }).click();
       await expect(page.getByText('Credenciais inválidas', { exact: true })).toBeVisible();
+      await expect(page).toHaveURL(/\/login/);
+      await page.getByPlaceholder('seu@email.com').fill('unauth@mock.test');
+      await page.getByPlaceholder('Digite sua senha').fill('senha');
+      await page.getByRole('button', { name: 'Entrar como professor', exact: true }).click();
       await expect(page).toHaveURL(/\/login/);
 
       await page.getByRole('button', { name: 'Aluno', exact: true }).click();
