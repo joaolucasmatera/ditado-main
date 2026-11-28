@@ -8,6 +8,23 @@ async function run() {
   try {
     for (const viewport of [{ width: 1280, height: 800 }, { width: 390, height: 844 }]) {
       const page = await browser.newPage({ viewport });
+      await page.route('**/api/**', async route => {
+        const request = route.request();
+        const path = new URL(request.url()).pathname;
+        if (request.method() === 'POST' && path.endsWith('/Usuarios/login')) {
+          return route.fulfill({ json: { token: 'mock-professor-token', usuario: { id: 10, nome: 'Professor mock', login: 'professor@mock.test', tipo: 2 } } });
+        }
+        if (request.method() === 'POST' && path.endsWith('/Usuarios/login-aluno')) {
+          return route.fulfill({ json: { token: 'mock-aluno-token', usuario: { id: 11, nome: 'Aluno mock', login: 'aluno-11@pendente.ditado', tipo: 3 } } });
+        }
+        if (request.method() === 'POST' && path.endsWith('/Usuarios/primeiro-acesso-aluno/verificar')) {
+          return route.fulfill({ json: { podeConfigurar: true } });
+        }
+        if (request.method() === 'POST' && path.endsWith('/Usuarios/primeiro-acesso-aluno')) {
+          return route.fulfill({ json: { sucesso: true } });
+        }
+        return route.fulfill({ json: [] });
+      });
       await page.goto(baseUrl + '/login');
       await expect(page.getByRole('heading', { name: 'Entrar no Ditado' })).toBeVisible();
       await expect(page.getByRole('button', { name: 'Professor', exact: true })).toBeVisible();
@@ -24,6 +41,14 @@ async function run() {
       await expect(page.getByRole('button', { name: 'Entrar como professor', exact: true })).toBeVisible();
       await expect(page.getByRole('link', { name: 'Cadastre-se', exact: true })).toHaveAttribute('href', '/cadastro');
       await page.getByRole('button', { name: 'Entrar como professor', exact: true }).click();
+      await expect(page).toHaveURL(/\/professor$/);
+      await page.goto(baseUrl + '/login');
+      await professor.click();
+      await page.getByPlaceholder('seu@email.com').fill('professor@mock.test');
+      await page.getByPlaceholder('Digite sua senha').fill('senha-mock');
+      await page.getByRole('button', { name: 'Entrar como professor', exact: true }).click();
+      await expect(page).toHaveURL(/\/professor$/);
+      await page.goto(baseUrl + '/login');
       await expect(page.getByText('Campo obrigatório', { exact: true }).first()).toBeVisible();
 
       await aluno.click();
@@ -48,6 +73,19 @@ async function run() {
       await expect(page.getByRole('button', { name: 'Continuar', exact: true })).toBeVisible();
       await expect(page.getByPlaceholder('Matrícula ou código de entrada')).toBeFocused();
       await expect(page.getByRole('link', { name: 'Cadastre-se', exact: true })).toHaveCount(0);
+      await page.goto(baseUrl + '/login');
+      await aluno.click();
+      await page.getByPlaceholder('Matrícula ou código de entrada').fill('E1-T1-N001');
+      await page.getByPlaceholder('Informe seu PIN').fill('1234');
+      await page.getByRole('button', { name: 'Entrar como aluno', exact: true }).click();
+      await expect(page).toHaveURL(/\/aluno$/);
+      await page.goto(baseUrl + '/login?perfil=aluno&primeiroAcesso=1');
+      await page.getByPlaceholder('Matrícula ou código de entrada').fill('E1-T1-N001');
+      await page.getByRole('button', { name: 'Continuar', exact: true }).click();
+      await expect(page.getByText('Identificador confirmado.', { exact: false })).toBeVisible();
+      await page.getByPlaceholder('Crie seu PIN (mínimo 4 caracteres)').fill('1234');
+      await page.getByRole('button', { name: 'Criar PIN', exact: true }).click();
+      await expect(page).toHaveURL(/\/aluno$/);
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true);
       await page.close();
     }
