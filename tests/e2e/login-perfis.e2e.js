@@ -94,8 +94,8 @@ async function run() {
       await page.goto(baseUrl + '/cadastro');
       await page.getByLabel('Nome completo').fill('Professor sintético');
       await page.getByLabel('E-mail').fill('professor-sintetico@mock.test');
-      await page.getByLabel('Senha').fill('senha-mock');
-      await page.getByLabel('Confirmar senha').fill('senha-mock');
+      await page.getByLabel('Senha', { exact: true }).fill('senha-mock');
+      await page.getByLabel('Confirmar senha', { exact: true }).fill('senha-mock');
       await page.getByLabel('Nome da nova escola').fill('Escola sintética');
       const cadastroResponse = page.waitForResponse(response => response.url().endsWith('/Usuarios/cadastro-professor'));
       await page.getByRole('button', { name: 'Criar Conta', exact: true }).click();
