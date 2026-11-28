@@ -45,9 +45,6 @@
       <p id="formatos-importacao" class="text-body-2 text-medium-emphasis mt-2">Use um arquivo CSV, XLS, XLSX, DOC ou DOCX.</p>
     </section>
 
-    <p class="text-body-2 text-medium-emphasis mb-2">
-      Use as setas para navegar entre os campos. Pressione F2 para mover o cursor dentro do texto.
-    </p>
     <section>
       <h2 id="titulo-alunos-adicionados" class="text-subtitle-1 font-weight-bold mb-1">
         Alunos adicionados ({{ linhasManuais.length }})
@@ -59,7 +56,7 @@
             <th class="lote-col-chamada" role="columnheader">Chamada</th><th role="columnheader">Nome</th>
             <th class="lote-col-matricula" role="columnheader">Matrícula</th><th class="lote-col-excluir" role="columnheader">Ações</th>
           </tr></thead>
-          <tbody role="rowgroup" @keydown="navegarCelulas" @focusout="campoEmEdicao = null">
+          <tbody role="rowgroup" @keydown="navegarCelulas">
             <tr v-for="(linha, indice) in linhasManuais" :key="linha.id" role="row">
               <td role="cell" data-label="Chamada">
                 <v-text-field v-model="linha.numeroChamada" inputmode="numeric"
@@ -133,7 +130,7 @@
             <th class="lote-col-matricula" role="columnheader">Matrícula</th>
             <th class="lote-col-acoes" role="columnheader">Ações</th>
           </tr></thead>
-          <tbody role="rowgroup" @keydown="navegarCelulas" @focusout="campoEmEdicao = null">
+          <tbody role="rowgroup" @keydown="navegarCelulas">
             <tr v-for="linha in linhasPendentes" :key="linha.id" role="row"
               @keydown.enter.prevent="corrigirLinhaImportada(linha)">
               <td role="cell" data-label="Chamada">
@@ -225,7 +222,6 @@ const erroRevisao = ref('')
 const dialogLimparAdicionados = ref(false)
 const dialogLimparPendentes = ref(false)
 let proximaLinhaLote = 0
-let campoEmEdicao = null
 
 function adicionarLinhaManual() {
   linhasManuais.value.push({ id: ++proximaLinhaLote, nome: '', numeroChamada: null, matricula: '' })
@@ -355,16 +351,6 @@ function navegarCelulas(evento) {
   if (!(campo instanceof HTMLInputElement) || evento.isComposing ||
       evento.altKey || evento.ctrlKey || evento.metaKey || evento.shiftKey) return
 
-  if (evento.key === 'F2') {
-    evento.preventDefault()
-    campoEmEdicao = campoEmEdicao === campo ? null : campo
-    return
-  }
-  if (campoEmEdicao === campo) {
-    if (evento.key === 'Escape') campoEmEdicao = null
-    return
-  }
-
   const celula = campo.closest('td')
   const linha = celula?.parentElement
   if (!linha) return
@@ -373,8 +359,14 @@ function navegarCelulas(evento) {
   switch (evento.key) {
     case 'ArrowUp': indiceLinha--; break
     case 'ArrowDown': indiceLinha++; break
-    case 'ArrowLeft': indiceColuna--; break
-    case 'ArrowRight': indiceColuna++; break
+    case 'ArrowLeft':
+      if (campo.selectionStart !== 0 || campo.selectionEnd !== 0) return
+      indiceColuna--
+      break
+    case 'ArrowRight':
+      if (campo.selectionStart !== campo.value.length || campo.selectionEnd !== campo.value.length) return
+      indiceColuna++
+      break
     default: return
   }
 
@@ -383,6 +375,8 @@ function navegarCelulas(evento) {
 
   evento.preventDefault()
   destino.focus()
+  if (evento.key === 'ArrowLeft') destino.setSelectionRange(destino.value.length, destino.value.length)
+  if (evento.key === 'ArrowRight') destino.setSelectionRange(0, 0)
 }
 
 async function limparAdicionados() {
