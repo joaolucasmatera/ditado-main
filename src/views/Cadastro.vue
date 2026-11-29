@@ -158,7 +158,7 @@
           <div v-else class="text-center py-8" role="status" aria-live="polite">
             <v-icon color="success" size="56" class="mb-4">mdi-check-circle</v-icon>
             <h2 class="text-h5 mb-3">Solicitação enviada com sucesso!</h2>
-            <p class="text-body-1 text-grey-darken-1 mb-6">Aguarde aprovação para acessar o Ditado.</p>
+            <p class="text-body-1 text-grey-darken-1 mb-6">Para acessar o Ditado, peça ao administrador da escola ou ao professor que criou a escola para aprovar seu cadastro na página de usuários. Aguarde a aprovação antes de tentar acessar o sistema.</p>
             <v-btn color="primary" @click="irParaLogin">Ir para login</v-btn>
           </div>
 

@@ -101,6 +101,7 @@ async function run() {
       await page.getByRole('button', { name: 'Criar Conta', exact: true }).click();
       expect((await cadastroResponse).status()).toBe(201);
       await expect(page.getByRole('heading', { name: 'Solicitação enviada com sucesso!' })).toBeVisible();
+      await expect(page.getByText('Para acessar o Ditado, peça ao administrador da escola ou ao professor que criou a escola para aprovar seu cadastro na página de usuários. Aguarde a aprovação antes de tentar acessar o sistema.')).toBeVisible();
       const pendencias = await page.evaluate(async () => {
         const response = await fetch('/api/Usuarios/solicitacoes-pendentes');
         return { status: response.status, body: await response.json() };
