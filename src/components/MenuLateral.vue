@@ -153,7 +153,7 @@
 </template>
 
 <script setup>
-import { ref, computed, watch, onMounted } from 'vue'
+import { ref, computed, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { useDisplay } from 'vuetify'
@@ -206,12 +206,9 @@ async function carregarSolicitacoesPendentes() {
     return
   }
   const solicitacoes = await usuarioService.listarSolicitacoesPendentes()
-  solicitacoesPendentes.value = Array.isArray(solicitacoes)
-    ? solicitacoes.filter(s => String(s.status || '').toLowerCase() === 'pendente').length
-    : 0
+  solicitacoesPendentes.value = solicitacoes.length
 }
 
-onMounted(carregarSolicitacoesPendentes)
 watch(
   () => [authStore.ehProfessor, authStore.ehAdministrador],
   carregarSolicitacoesPendentes,
