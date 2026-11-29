@@ -7,7 +7,8 @@ import { useAuthStore } from '@/stores/auth'
 const baseURL = import.meta.env.VITE_API_BASE_URL || '/api'
 
 const api = axios.create({
-  baseURL
+  baseURL,
+  timeout: 10000
 })
 
 // Interceptor para adicionar token em todas as requisições

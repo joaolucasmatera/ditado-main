@@ -3,14 +3,23 @@ const { chromium, expect } = require('playwright/test');
 
 const baseUrl = process.env.E2E_BASE_URL;
 
-async function abrirPainel(page, payload) {
+async function configurarMock(page, payload, { falharPrimeira = false } = {}) {
+  const chamadas = new Map();
   await page.route('**/api/**', route => {
     const path = new URL(route.request().url()).pathname;
-    if (path.endsWith('/Professores/painel')) return route.fulfill({ json: payload });
-    if (path.endsWith('/Professores/meus-ditados-atribuidos')) return route.fulfill({ json: [] });
+    chamadas.set(path, (chamadas.get(path) || 0) + 1);
+    if (path.endsWith('/Professores/painel')) {
+      if (falharPrimeira && chamadas.get(path) === 1) return route.fulfill({ status: 503, json: { mensagem: 'indisponível' } });
+      return route.fulfill({ json: payload });
+    }
     return route.fulfill({ json: [] });
   });
-  await page.goto(`${baseUrl}/professor`);
+  return chamadas;
+}
+
+async function abrirPainel(page, payload) {
+  await configurarMock(page, payload);
+  await page.goto(`${baseUrl}/relatorios`);
   await expect(page.getByText('Painel do professor')).toBeVisible();
 }
 
@@ -36,10 +45,16 @@ async function run() {
       localStorage.setItem('token', 'sessao-sintetica');
       localStorage.setItem('usuario', JSON.stringify({ id: 1, nome: 'Professor de teste', tipo: 'Professor' }));
     });
-    await abrirPainel(page, payload);
-    await page.getByRole('link', { name: 'Relatórios' }).click();
+    const chamadas = await configurarMock(page, payload);
+    const inicio = Date.now();
+    await page.goto(`${baseUrl}/professor`);
+    await expect(page.getByText('Painel do professor', { exact: true })).toHaveCount(0);
+    await page.getByRole('button', { name: 'Visão geral' }).click();
     await expect(page).toHaveURL(/\/relatorios$/);
     await expect(page.getByText('Painel do professor', { exact: true })).toBeVisible();
+    assert.ok(Date.now() - inicio < 10000, 'navegação inicial sem espera prolongada');
+    assert.equal(chamadas.get('/api/Professores/painel'), 1, 'uma chamada do painel');
+    assert.equal(chamadas.get('/api/Professores/meus-ditados-atribuidos') || 0, 0, 'sem chamada duplicada de ditados');
     await expect(page.getByRole('heading', { name: 'Turmas acompanhadas', exact: true })).toBeVisible();
     await expect(page.getByText('126', { exact: true })).toBeVisible();
     await expect(page.locator('.painel-metrica-valor').filter({ hasText: '78%' })).toBeVisible();
@@ -72,6 +87,17 @@ async function run() {
     await abrirPainel(empty, vazio);
     await expect(empty.getByText('Nenhuma turma disponível para acompanhamento.', { exact: true })).toBeVisible();
     await expect(empty.getByText('—', { exact: true })).toBeVisible();
+
+    const retry = await browser.newPage({ viewport: { width: 1280, height: 900 }, serviceWorkers: 'block' });
+    await retry.addInitScript(() => {
+      localStorage.setItem('token', 'sessao-sintetica');
+      localStorage.setItem('usuario', JSON.stringify({ id: 1, nome: 'Professor de teste', tipo: 'Professor' }));
+    });
+    await configurarMock(retry, payload, { falharPrimeira: true });
+    await retry.goto(`${baseUrl}/relatorios`);
+    await expect(retry.getByText('Não foi possível carregar o painel.', { exact: false })).toBeVisible();
+    await retry.getByRole('button', { name: 'Tentar novamente' }).click();
+    await expect(retry.getByText('Evolução do acerto médio', { exact: true })).toBeVisible();
     console.log('PASS: painel geral, evolução observada, comparação, escopo visual, navegação e estado vazio/base zero.');
   } finally {
     await browser.close();
