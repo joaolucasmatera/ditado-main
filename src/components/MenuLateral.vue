@@ -203,13 +203,23 @@ const iniciais = computed(() => {
   return nome.split(' ').map(n => n[0]).join('').substring(0, 2).toUpperCase()
 })
 
-onMounted(async () => {
-  if (!(authStore.ehProfessor || authStore.ehAdministrador)) return
+async function carregarSolicitacoesPendentes() {
+  if (!(authStore.ehProfessor || authStore.ehAdministrador)) {
+    solicitacoesPendentes.value = 0
+    return
+  }
   const solicitacoes = await usuarioService.listarSolicitacoesPendentes()
   solicitacoesPendentes.value = Array.isArray(solicitacoes)
     ? solicitacoes.filter(s => String(s.status || '').toLowerCase() === 'pendente').length
     : 0
-})
+}
+
+onMounted(carregarSolicitacoesPendentes)
+watch(
+  () => [authStore.ehProfessor, authStore.ehAdministrador],
+  carregarSolicitacoesPendentes,
+  { immediate: true }
+)
 
 function funcionalidadeEmBreve() {
   snackbar.value = true
