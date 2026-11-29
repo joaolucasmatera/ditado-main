@@ -10,4 +10,15 @@ Em **Usuários > Solicitações pendentes**, **Aprovar** abre uma confirmação 
 - Backend: `UsuarioService.cs`, documentação Swagger de `UsuariosController.cs` e testes de usuários/contexto escolar.
 - Build npm aprovado. Playwright em preview npm com dados sintéticos confirmou cancelamento sem chamadas, aprovação como professor, exclusão, aluno legado sem aprovação e sincronização de contadores.
 - .NET: 16 testes focados aprovados com banco em memória, incluindo Swagger, exclusão na própria escola e bloqueio fora do escopo. TRX `usuarios-confirmacao-solicitacoes-final.trx`.
-- Validação local. A porta 5174 e a API em uso continuam com as versões publicadas anteriormente.
+
+## Publicação local
+
+- Frontend `7ba52f5` na porta 5174 e API `50d6845` na porta 5031, nos containers existentes. Só a API foi reiniciada para carregar os binários.
+- Swagger da API publicado retornou HTTP 200 com a descrição da nova exclusão. O proxy do frontend retornou HTTP 401 sem sessão no endpoint protegido. O Playwright passou também na porta 5174 com dados sintéticos.
+- O MySQL e os demais serviços permaneceram em execução. A atualização dos arquivos persiste ao reiniciar os mesmos containers. Se forem recriados, as imagens precisam ser construídas com os commits acima.
+
+## Revisão — exclusão pelo professor
+
+Professores e administradores podem excluir solicitações pendentes da sua escola após confirmar. A rota `DELETE /api/Usuarios/solicitacoes-pendentes/{id}` rejeita contas que já saíram da fila. A exclusão geral de usuários continua disponível a administradores.
+
+Build npm e Playwright aprovados com sessão sintética de professor. Os 18 testes da API passaram, incluindo Swagger, exclusão na própria escola, bloqueio de aluno e outra escola, e proteção de contas já processadas.

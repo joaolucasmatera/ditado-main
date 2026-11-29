@@ -54,7 +54,7 @@ async function run() {
     const alteracoes = [];
     await page.addInitScript(() => {
       localStorage.setItem('token', 'sessao-sintetica');
-      localStorage.setItem('usuario', JSON.stringify({ id: 10, nome: 'Admin', tipo: 'Administrador' }));
+      localStorage.setItem('usuario', JSON.stringify({ id: 10, nome: 'Professor', tipo: 'Professor' }));
     });
     await page.route('**/api/**', route => {
       const request = route.request();
@@ -63,7 +63,7 @@ async function run() {
         alteracoes.push(request.postDataJSON());
         return route.fulfill({ json: { id: 21, tipo: 'Professor', ativo: true } });
       }
-      if (request.method() === 'DELETE' && path.endsWith('/Usuarios/22')) {
+      if (request.method() === 'DELETE' && path.endsWith('/Usuarios/solicitacoes-pendentes/22')) {
         alteracoes.push('excluído');
         return route.fulfill({ status: 204 });
       }

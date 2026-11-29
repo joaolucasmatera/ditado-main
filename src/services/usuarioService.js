@@ -238,6 +238,10 @@ export const usuarioService = {
     }
   },
 
+  async excluirSolicitacaoPendente(id) {
+    await api.delete(`/Usuarios/solicitacoes-pendentes/${id}`)
+  },
+
   // BLOQUEAR USUÁRIO (Admin only)
   async bloquear(id) {
     try {

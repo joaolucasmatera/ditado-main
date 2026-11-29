@@ -233,7 +233,6 @@
                           Aprovar
                         </v-btn>
                         <v-btn
-                          v-if="authStore.ehAdministrador"
                           color="error"
                           variant="outlined"
                           size="small"
@@ -854,7 +853,7 @@ async function confirmarAcaoSolicitacao() {
   processandoSolicitacao.value = true
   try {
     if (excluir) {
-      await usuarioService.deletar(solicitacao.id)
+      await usuarioService.excluirSolicitacaoPendente(solicitacao.id)
     } else {
       await usuarioService.aprovarAcesso(solicitacao.id, 'Professor')
       buscarUsuarios()
