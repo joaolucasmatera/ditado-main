@@ -57,7 +57,18 @@
           value="usuarios"
           to="/usuarios"
           class="menu-item mb-2 rounded-lg"
-        ></v-list-item>
+        >
+          <template #append>
+            <v-badge
+              v-if="solicitacoesPendentes > 0"
+              :content="solicitacoesPendentes"
+              color="error"
+              inline
+              class="solicitacoes-badge"
+              :aria-label="`${solicitacoesPendentes} solicitações pendentes`"
+            />
+          </template>
+        </v-list-item>
 
         <v-list-item
           prepend-icon="mdi-file-document"
@@ -145,10 +156,11 @@
 </template>
 
 <script setup>
-import { ref, computed, watch } from 'vue'
+import { ref, computed, watch, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { useDisplay } from 'vuetify'
+import { solicitacaoIngressoService } from '@/services/solicitacaoIngressoService'
 
 const props = defineProps({
   drawer: Boolean
@@ -163,6 +175,7 @@ const { mobile } = useDisplay()
 const drawerLocal = ref(props.drawer)
 const rail = ref(false)
 const snackbar = ref(false)
+const solicitacoesPendentes = ref(0)
 
 const rotaInicial = computed(() => {
   if (authStore.ehAdministrador) return '/admin'
@@ -188,6 +201,14 @@ watch(mobile, (isMobile) => {
 const iniciais = computed(() => {
   const nome = authStore.usuario?.nome || 'AT'
   return nome.split(' ').map(n => n[0]).join('').substring(0, 2).toUpperCase()
+})
+
+onMounted(async () => {
+  if (!(authStore.ehProfessor || authStore.ehAdministrador)) return
+  const solicitacoes = await solicitacaoIngressoService.listarMinhasSolicitacoes()
+  solicitacoesPendentes.value = Array.isArray(solicitacoes)
+    ? solicitacoes.filter(s => String(s.status || '').toLowerCase() === 'pendente').length
+    : 0
 })
 
 function funcionalidadeEmBreve() {
@@ -227,6 +248,19 @@ function sair() {
 .menu-item.v-list-item--active {
   background-color: rgba(255, 255, 255, 0.15) !important;
   color: white !important;
+}
+
+.solicitacoes-badge {
+  animation: badge-pulse 2.4s ease-in-out infinite;
+}
+
+@keyframes badge-pulse {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.08); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .solicitacoes-badge { animation: none; }
 }
 
 .submenu-item {
