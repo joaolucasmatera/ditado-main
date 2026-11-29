@@ -59,14 +59,11 @@
           class="menu-item mb-2 rounded-lg"
         >
           <template #append>
-            <v-badge
+            <span
               v-if="solicitacoesPendentes > 0"
-              :content="solicitacoesPendentes"
-              color="error"
-              inline
-              class="solicitacoes-badge"
+              class="solicitacoes-indicador"
               :aria-label="`${solicitacoesPendentes} solicitações pendentes`"
-            />
+            >{{ solicitacoesPendentes }}</span>
           </template>
         </v-list-item>
 
@@ -245,6 +242,7 @@ function sair() {
 }
 
 .menu-item {
+  position: relative;
   color: rgba(255, 255, 255, 0.85) !important;
   transition: all 0.2s ease;
   margin-bottom: 4px;
@@ -260,7 +258,18 @@ function sair() {
   color: white !important;
 }
 
-.solicitacoes-badge {
+.solicitacoes-indicador {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: #ef5350;
+  color: #fff;
+  font-size: 0.75rem;
+  font-weight: 700;
   animation: badge-pulse 2.4s ease-in-out infinite;
 }
 
@@ -270,7 +279,7 @@ function sair() {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .solicitacoes-badge { animation: none; }
+  .solicitacoes-indicador { animation: none; }
 }
 
 .submenu-item {
