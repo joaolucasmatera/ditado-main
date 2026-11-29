@@ -257,11 +257,11 @@ async function fazerLogin() {
     
     redirecionarUsuario()
   } catch (e) {
-    // Tratar erros específicos da API
-    if (e.response?.data?.mensagem) {
-      erro.value = e.response.data.mensagem
+    const mensagem = e.response?.data?.mensagem
+    if (mensagem && !/^login ou senha\b/i.test(mensagem)) {
+      erro.value = mensagem
     } else if (e.response?.status === 401) {
-      erro.value = 'Email ou senha inválidos, ou acesso não foi aprovado'
+      erro.value = perfil.value === 'aluno' ? 'Confira a matrícula ou o código e o PIN.' : 'E-mail ou senha incorretos.'
     } else if (e.response?.data?.message) {
       erro.value = e.response.data.message
     } else if (e.response?.data?.title) {

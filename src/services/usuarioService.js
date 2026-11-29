@@ -70,35 +70,26 @@ function normalizarUsuario(usuario) {
 export const usuarioService = {
   // LOGIN
   async login(login, senha) {
-    try {
-      const response = await api.post('/Usuarios/login', { login, senha })
-      const dados = response.data || {}
-
-      if (dados.usuario) {
-        dados.usuario = normalizarUsuario(dados.usuario)
-      }
-
-      return dados
-    } catch (erro) {
-      console.error('Erro no login:', erro.response?.data || erro)
-      throw erro
-    }
+    const response = await api.post('/Usuarios/login', { login, senha }, { autenticacaoPublica: true })
+    const dados = response.data || {}
+    if (dados.usuario) dados.usuario = normalizarUsuario(dados.usuario)
+    return dados
   },
 
   async loginAluno(matriculaOuCodigo, pin) {
-    const response = await api.post('/Usuarios/login-aluno', { matriculaOuCodigo, pin })
+    const response = await api.post('/Usuarios/login-aluno', { matriculaOuCodigo, pin }, { autenticacaoPublica: true })
     const dados = response.data || {}
     if (dados.usuario) dados.usuario = normalizarUsuario(dados.usuario)
     return dados
   },
 
   async configurarPrimeiroAcessoAluno(matriculaOuCodigo, pin) {
-    const response = await api.post('/Usuarios/primeiro-acesso-aluno', { matriculaOuCodigo, pin })
+    const response = await api.post('/Usuarios/primeiro-acesso-aluno', { matriculaOuCodigo, pin }, { autenticacaoPublica: true })
     return response.data
   },
 
   async verificarPrimeiroAcessoAluno(matriculaOuCodigo) {
-    const response = await api.post('/Usuarios/primeiro-acesso-aluno/verificar', { matriculaOuCodigo })
+    const response = await api.post('/Usuarios/primeiro-acesso-aluno/verificar', { matriculaOuCodigo }, { autenticacaoPublica: true })
     return response.data
   },
 

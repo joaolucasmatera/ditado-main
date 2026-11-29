@@ -14,10 +14,10 @@ const api = axios.create({
 api.interceptors.request.use(
   (config) => {
     const authStore = useAuthStore()
-    if (authStore.token) {
+    if (authStore.token && !config.autenticacaoPublica) {
       config.headers.Authorization = `Bearer ${authStore.token}`
       console.log('[API] Token enviado para:', config.url)
-    } else {
+    } else if (!config.autenticacaoPublica) {
       console.warn('[API] ⚠️ Nenhum token disponível para:', config.url)
     }
     
@@ -37,7 +37,7 @@ api.interceptors.request.use(
 api.interceptors.response.use(
   (response) => response,
   (error) => {
-    if (error.response?.status === 401) {
+    if (error.response?.status === 401 && !error.config?.autenticacaoPublica) {
       const authStore = useAuthStore()
       authStore.logout()
       window.location.href = '/login'
