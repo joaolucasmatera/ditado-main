@@ -157,7 +157,7 @@ import { ref, computed, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { useDisplay } from 'vuetify'
-import { usuarioService } from '@/services/usuarioService'
+import { useSolicitacoesAcessoStore } from '@/stores/solicitacoesAcesso'
 
 const props = defineProps({
   drawer: Boolean
@@ -167,12 +167,13 @@ const emit = defineEmits(['update:drawer'])
 
 const router = useRouter()
 const authStore = useAuthStore()
+const solicitacoesAcesso = useSolicitacoesAcessoStore()
 const { mobile } = useDisplay()
 
 const drawerLocal = ref(props.drawer)
 const rail = ref(false)
 const snackbar = ref(false)
-const solicitacoesPendentes = ref(0)
+const solicitacoesPendentes = computed(() => solicitacoesAcesso.solicitacoesPendentes.length)
 
 const rotaInicial = computed(() => {
   if (authStore.ehAdministrador) return '/admin'
@@ -200,18 +201,9 @@ const iniciais = computed(() => {
   return nome.split(' ').map(n => n[0]).join('').substring(0, 2).toUpperCase()
 })
 
-async function carregarSolicitacoesPendentes() {
-  if (!(authStore.ehProfessor || authStore.ehAdministrador)) {
-    solicitacoesPendentes.value = 0
-    return
-  }
-  const solicitacoes = await usuarioService.listarSolicitacoesPendentes()
-  solicitacoesPendentes.value = solicitacoes.length
-}
-
 watch(
-  () => [authStore.ehProfessor, authStore.ehAdministrador],
-  carregarSolicitacoesPendentes,
+  () => authStore.ehProfessor || authStore.ehAdministrador ? authStore.usuario?.id : null,
+  solicitacoesAcesso.carregar,
   { immediate: true }
 )
 

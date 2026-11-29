@@ -220,39 +220,28 @@
                           <strong>Solicitado em:</strong> {{ formatarData(solicitacao.dataCriacao) }}
                         </p>
                       </div>
-                      <div class="d-flex gap-2">
-                        <v-menu>
-                          <template v-slot:activator="{ props }">
-                            <v-btn
-                              color="success"
-                              variant="flat"
-                              size="small"
-                              prepend-icon="mdi-check"
-                              v-bind="props"
-                              class="text-none"
-                            >
-                              Aprovar
-                            </v-btn>
-                          </template>
-                          <v-list density="compact">
-                            <v-list-item
-                              v-for="tipo in tiposAprovacao"
-                              :key="tipo"
-                              @click="aprovarSolicitacao(solicitacao, tipo)"
-                            >
-                              <v-list-item-title>Como {{ tipo }}</v-list-item-title>
-                            </v-list-item>
-                          </v-list>
-                        </v-menu>
+                      <div class="d-flex flex-wrap ga-2">
                         <v-btn
+                          v-if="!solicitacao.matricula && !solicitacao.codigoCadastro"
+                          color="success"
+                          variant="flat"
+                          size="small"
+                          prepend-icon="mdi-check"
+                          @click="acaoSolicitacao = { solicitacao, excluir: false }"
+                          class="text-none"
+                        >
+                          Aprovar
+                        </v-btn>
+                        <v-btn
+                          v-if="authStore.ehAdministrador"
                           color="error"
                           variant="outlined"
                           size="small"
-                          prepend-icon="mdi-close"
-                          @click="rejeitarSolicitacao(solicitacao)"
+                          prepend-icon="mdi-delete-outline"
+                          @click="acaoSolicitacao = { solicitacao, excluir: true }"
                           class="text-none"
                         >
-                          Rejeitar
+                          Excluir
                         </v-btn>
                       </div>
                     </div>
@@ -504,25 +493,35 @@
       </v-card>
     </v-dialog>
 
-    <!-- Dialog de Confirmação para Adicionar à Turma -->
-    <v-dialog v-model="dialogConfirmarAdicionar" max-width="500">
+    <v-dialog
+      :model-value="!!acaoSolicitacao"
+      :persistent="processandoSolicitacao"
+      aria-labelledby="titulo-confirmacao-solicitacao"
+      max-width="500"
+      @update:model-value="aberto => { if (!aberto) acaoSolicitacao = null }"
+    >
       <v-card>
-        <v-card-title class="pa-4 bg-blue-lighten-5">
-          <v-icon color="info" class="mr-2">mdi-help-circle</v-icon>
-          Adicionar à Turma
+        <v-card-title id="titulo-confirmacao-solicitacao" class="pa-4">
+          {{ acaoSolicitacao?.excluir ? 'Excluir solicitação?' : 'Aprovar acesso?' }}
         </v-card-title>
-        <v-card-text class="pa-6">
-          <p class="text-body-1">
-            Deseja adicionar o aluno <strong>{{ alunoAprovado?.nome }}</strong> a uma turma agora?
+        <v-card-text>
+          <p v-if="acaoSolicitacao?.excluir">
+            A solicitação de <strong>{{ acaoSolicitacao.solicitacao.nome }}</strong> será excluída. Essa ação não pode ser desfeita.
+          </p>
+          <p v-else>
+            <strong>{{ acaoSolicitacao?.solicitacao.nome }}</strong> poderá entrar no Ditado como professor.
           </p>
         </v-card-text>
-        <v-card-actions class="pa-4 bg-grey-lighten-5">
-          <v-btn variant="text" @click="dialogConfirmarAdicionar = false">
-            Não, depois
-          </v-btn>
-          <v-spacer></v-spacer>
-          <v-btn color="primary" variant="flat" @click="prosseguirParaAdicionarTurma">
-            Sim, adicionar
+        <v-card-actions class="pa-4">
+          <v-spacer />
+          <v-btn variant="text" :disabled="processandoSolicitacao" @click="acaoSolicitacao = null">Cancelar</v-btn>
+          <v-btn
+            :color="acaoSolicitacao?.excluir ? 'error' : 'success'"
+            variant="flat"
+            :loading="processandoSolicitacao"
+            @click="confirmarAcaoSolicitacao"
+          >
+            {{ acaoSolicitacao?.excluir ? 'Excluir solicitação' : 'Aprovar acesso' }}
           </v-btn>
         </v-card-actions>
       </v-card>
@@ -540,13 +539,15 @@ import { ref, computed, onMounted } from 'vue'
 import { usuarioService } from '@/services/usuarioService'
 import { turmaService } from '@/services/turmaService'
 import { useAuthStore } from '@/stores/auth'
+import { useSolicitacoesAcessoStore } from '@/stores/solicitacoesAcesso'
+import { storeToRefs } from 'pinia'
 
 const authStore = useAuthStore()
+const solicitacoesAcesso = useSolicitacoesAcessoStore()
+const { solicitacoesPendentes, carregando: carregandoSolicitacoes } = storeToRefs(solicitacoesAcesso)
 
 const usuarios = ref([])
-const solicitacoesPendentes = ref([])
 const carregando = ref(false)
-const carregandoSolicitacoes = ref(false)
 const abaSelecionada = ref('usuarios')
 const filtros = ref({
   busca: '',
@@ -567,14 +568,6 @@ const tiposUsuarioFiltrados = computed(() => {
   return tiposUsuario.filter(t => t.value !== 'Administrador')
 })
 
-// Tipos disponíveis para aprovação - Professor não pode aprovar como Admin
-const tiposAprovacao = computed(() => {
-  if (authStore.ehAdministrador) {
-    return ['Aluno', 'Professor', 'Administrador']
-  }
-  return ['Aluno', 'Professor']
-})
-
 const tipoParaValor = {
   'Administrador': 1,
   'Professor': 2,
@@ -584,10 +577,10 @@ const tipoParaValor = {
 const dialogUsuario = ref(false)
 const dialogExclusao = ref(false)
 const dialogAdicionarTurma = ref(false)
-const dialogConfirmarAdicionar = ref(false)
+const acaoSolicitacao = ref(null)
+const processandoSolicitacao = ref(false)
 const usuarioEditando = ref(null)
 const usuarioParaExcluir = ref(null)
-const alunoAprovado = ref(null)
 const usuarioParaAdicionarTurma = ref(null)
 const turmasDisponiveis = ref([])
 const turmaSelecionadaParaAdicionar = ref(null)
@@ -642,8 +635,8 @@ const usuariosFiltrados = computed(() => {
 })
 
 onMounted(() => {
+  if (!carregandoSolicitacoes.value) solicitacoesAcesso.carregar(authStore.usuario?.id)
   buscarUsuarios()
-  carregarSolicitacoesPendentes()
 })
 
 async function buscarUsuarios() {
@@ -813,19 +806,6 @@ function mostrarSnackbar(mensagem, cor = 'success') {
   }
 }
 
-async function carregarSolicitacoesPendentes() {
-  carregandoSolicitacoes.value = true
-  try {
-    const dados = await usuarioService.listarSolicitacoesPendentes()
-    solicitacoesPendentes.value = Array.isArray(dados) ? dados : []
-  } catch (erro) {
-    console.error('Erro ao carregar solicitações:', erro)
-    solicitacoesPendentes.value = []
-  } finally {
-    carregandoSolicitacoes.value = false
-  }
-}
-
 async function abrirDialogAdicionarTurma(usuario) {
   usuarioParaAdicionarTurma.value = usuario
   turmaSelecionadaParaAdicionar.value = null
@@ -868,41 +848,26 @@ async function confirmarAdicionarTurma() {
   }
 }
 
-async function aprovarSolicitacao(solicitacao, tipo) {
+async function confirmarAcaoSolicitacao() {
+  if (!acaoSolicitacao.value || processandoSolicitacao.value) return
+  const { solicitacao, excluir } = acaoSolicitacao.value
+  processandoSolicitacao.value = true
   try {
-    await usuarioService.aprovarAcesso(solicitacao.id, tipo)
-    mostrarSnackbar(`Solicitação aprovada como ${tipo}!`, 'success')
-    
-    if (tipo === 'Aluno') {
-      alunoAprovado.value = solicitacao
-      dialogConfirmarAdicionar.value = true
-    }
-    
-    carregarSolicitacoesPendentes()
-    buscarUsuarios()
-  } catch (erro) {
-    console.error('Erro ao aprovar solicitação:', erro)
-    mostrarSnackbar('Erro ao aprovar solicitação', 'error')
-  }
-}
-
-async function rejeitarSolicitacao(solicitacao) {
-  if (confirm('Tem certeza que deseja rejeitar esta solicitação?')) {
-    try {
-      // Usar deletar para rejeitar (remover a solicitação)
+    if (excluir) {
       await usuarioService.deletar(solicitacao.id)
-      mostrarSnackbar('Solicitação rejeitada!', 'success')
-      carregarSolicitacoesPendentes()
-    } catch (erro) {
-      console.error('Erro ao rejeitar solicitação:', erro)
-      mostrarSnackbar('Erro ao rejeitar solicitação', 'error')
+    } else {
+      await usuarioService.aprovarAcesso(solicitacao.id, 'Professor')
+      buscarUsuarios()
     }
+    solicitacoesPendentes.value = solicitacoesPendentes.value.filter(item => item.id !== solicitacao.id)
+    acaoSolicitacao.value = null
+    mostrarSnackbar(excluir ? 'Solicitação excluída.' : 'Acesso de professor aprovado.')
+  } catch (erro) {
+    const mensagem = excluir ? 'Não foi possível excluir a solicitação.' : 'Não foi possível aprovar o acesso.'
+    mostrarSnackbar(erro.response?.data?.mensagem || mensagem, 'error')
+  } finally {
+    processandoSolicitacao.value = false
   }
-}
-
-function prosseguirParaAdicionarTurma() {
-  dialogConfirmarAdicionar.value = false
-  abrirDialogAdicionarTurma(alunoAprovado.value)
 }
 
 function formatarData(data) {
