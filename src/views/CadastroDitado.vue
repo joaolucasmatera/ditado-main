@@ -89,6 +89,50 @@
                   </div>
 
                   <div class="mb-6">
+                    <v-select
+                      v-model="nivelPublicacao"
+                      :items="opcoesVisibilidade"
+                      :label="modoEdicao ? 'Nova visibilidade' : 'Visibilidade do ditado'"
+                      variant="outlined"
+                      density="comfortable"
+                      hide-details="auto"
+                    />
+                    <v-select
+                      v-if="nivelPublicacao >= 2"
+                      v-model="escolaPublicacao"
+                      :items="contextosPublicacao"
+                      :loading="carregandoEscopo"
+                      item-title="nome"
+                      item-value="escolaId"
+                      label="Escola da publicação"
+                      variant="outlined"
+                      density="comfortable"
+                      :rules="[v => !!v || 'Selecione a escola da publicação.']"
+                      class="mt-3"
+                      hide-details="auto"
+                    />
+                    <v-select
+                      v-if="nivelPublicacao === 3"
+                      v-model="turmasPublicacao"
+                      :items="turmasDisponiveis"
+                      :loading="carregandoEscopo"
+                      item-title="nome"
+                      item-value="id"
+                      label="Turmas da publicação"
+                      multiple
+                      chips
+                      variant="outlined"
+                      density="comfortable"
+                      :rules="[v => v.length > 0 || 'Selecione pelo menos uma turma.']"
+                      class="mt-3"
+                      hide-details="auto"
+                    />
+                    <p v-if="nivelPublicacao" class="text-body-2 text-grey-darken-1 mt-2 mb-0">
+                      Selecione erros com visibilidade igual ou mais ampla que a do ditado e disponíveis para todos os destinos.
+                    </p>
+                  </div>
+
+                  <div class="mb-6">
                     <label for="ditado-erros-catalogo" class="text-body-2 font-weight-bold text-grey-darken-2 mb-2 d-block">
                       Erros do catálogo
                     </label>
@@ -112,7 +156,9 @@
                     >
                       <template #item="{ props, item }">
                         <v-list-item v-bind="props">
-                          <template #subtitle>{{ item.raw.descricao }}</template>
+                          <template #subtitle>
+                            {{ [item.raw.descricao, rotulosVisibilidade[item.raw.nivelVisibilidade]].filter(Boolean).join(' · ') }}
+                          </template>
                         </v-list-item>
                       </template>
                     </v-autocomplete>
@@ -342,6 +388,8 @@ import { ref, onUnmounted, onMounted, computed, watch } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { ditadoService } from '@/services/ditadoService'
 import { catalogoErrosService } from '@/services/catalogoErrosService'
+import { turmaService } from '@/services/turmaService'
+import { usuarioService } from '@/services/usuarioService'
 
 const router = useRouter()
 const route = useRoute()
@@ -374,6 +422,36 @@ const falhaErrosCatalogo = ref('')
 const selecaoErrosBloqueada = ref(false)
 const tinhaSelecaoDeErros = ref(false)
 const modoEdicao = computed(() => Boolean(ditadoId.value))
+const nivelPublicacao = ref(0)
+const escolaPublicacao = ref(null)
+const turmasPublicacao = ref([])
+const contextosPublicacao = ref([])
+const turmasDisponiveis = ref([])
+const carregandoEscopo = ref(false)
+const rotulosVisibilidade = { PublicoGeral: 'Público geral', Instituicao: 'Instituição', Turmas: 'Turmas' }
+const opcoesVisibilidade = computed(() => [
+  { title: modoEdicao.value ? 'Manter visibilidade atual' : 'Salvar sem publicar', value: 0 },
+  ...Object.values(rotulosVisibilidade).map((title, index) => ({ title, value: index + 1 }))
+])
+
+watch(nivelPublicacao, async nivel => {
+  alteracoesNaoSalvas.value = true
+  if (nivel < 2 || carregandoEscopo.value || contextosPublicacao.value.length) return
+  carregandoEscopo.value = true
+  try {
+    const [contextos, turmas] = await Promise.all([
+      usuarioService.listarContextosEscolares(), turmaService.listarTodas(true)
+    ])
+    contextosPublicacao.value = contextos
+    turmasDisponiveis.value = turmas
+    if (contextos.length === 1) escolaPublicacao.value = contextos[0].escolaId
+  } catch {
+    erroForm.value = 'Não foi possível carregar a escola e as turmas da publicação. Selecione a visibilidade novamente.'
+  } finally {
+    carregandoEscopo.value = false
+  }
+})
+watch(escolaPublicacao, () => { turmasPublicacao.value = [] })
 
 // Gravação
 const gravando = ref(false)
@@ -574,7 +652,7 @@ function reiniciarGravacao() {
 
 async function salvarDitado() {
   const { valid } = await formDitado.value.validate()
-  if (!valid) {
+  if (!valid || carregandoEscopo.value) {
     mostrarSnackbar('Por favor, preencha todos os campos obrigatórios', 'warning')
     return
   }
@@ -607,8 +685,18 @@ async function salvarDitado() {
       descricao: formDados.value.descricao || ''
     }
 
-    if (!modoEdicao.value || (!selecaoErrosBloqueada.value && formDados.value.erroCatalogoIds.length > 0)) {
+    const idsOriginais = modoEdicao.value ? obterIdsErrosSelecionados(ditadoEmEdicao || {}) : []
+    const selecaoAlterada = formDados.value.erroCatalogoIds.length !== idsOriginais.length ||
+      formDados.value.erroCatalogoIds.some(id => !idsOriginais.includes(id))
+    if (!modoEdicao.value || (!selecaoErrosBloqueada.value && selecaoAlterada)) {
       dados.erroCatalogoIds = formDados.value.erroCatalogoIds
+    }
+    if (nivelPublicacao.value) {
+      dados.visibilidade = {
+        nivel: nivelPublicacao.value,
+        escolaId: nivelPublicacao.value >= 2 ? escolaPublicacao.value : null,
+        turmaIds: nivelPublicacao.value === 3 ? turmasPublicacao.value : []
+      }
     }
 
     // Adicionar áudio da gravação
