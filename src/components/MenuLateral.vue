@@ -160,7 +160,7 @@ import { ref, computed, watch, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { useDisplay } from 'vuetify'
-import { solicitacaoIngressoService } from '@/services/solicitacaoIngressoService'
+import { usuarioService } from '@/services/usuarioService'
 
 const props = defineProps({
   drawer: Boolean
@@ -205,7 +205,7 @@ const iniciais = computed(() => {
 
 onMounted(async () => {
   if (!(authStore.ehProfessor || authStore.ehAdministrador)) return
-  const solicitacoes = await solicitacaoIngressoService.listarMinhasSolicitacoes()
+  const solicitacoes = await usuarioService.listarSolicitacoesPendentes()
   solicitacoesPendentes.value = Array.isArray(solicitacoes)
     ? solicitacoes.filter(s => String(s.status || '').toLowerCase() === 'pendente').length
     : 0
