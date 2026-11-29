@@ -54,6 +54,7 @@ async function run() {
   assert.ok(acento?.temRegraExecutavel);
   const candidato = await api('POST', '/ErrosCatalogo', 201, {
     nome: 'Achado simulado PER-64', descricao: 'Definição sem executor para este teste.',
+    observacaoPedagogica: 'Preste atenção na escrita da palavra café.',
     categoriaPedagogica: { codigo: 'NAO_ORTOGRAFICO', nome: 'Concordância verbal' }
   }, escola.token);
   const ditado = await api('POST', '/Ditados', 201, {
@@ -90,16 +91,21 @@ async function run() {
     assert.equal(response.status(), 200);
     const original = await response.json();
     assert.equal(original.nota, 33.33);
-    assert.deepEqual(original.detalhes.map(d => [d.respostaEsperada, d.respostaFornecida, d.correto, d.respostaAusente, d.estadoAnaliseLlm]), [
-      ['café', 'cafe', false, false, 'Pendente'], ['prato', '', false, true, 'Pendente'],
-      ['gato', 'gato', true, false, 'Pendente']
+    assert.deepEqual(original.detalhes.map(d => [d.respostaEsperada, d.respostaFornecida, d.correto, d.respostaAusente, d.estadoDica]), [
+      ['café', 'cafe', false, false, 'Aguardando'], ['prato', '', false, true, 'Aguardando'],
+      ['gato', 'gato', true, false, 'Aguardando']
     ]);
-    assert.deepEqual(original.detalhes[0].classificacoes.map(c => c.origem), ['Codigo']);
+    assert.equal(Object.hasOwn(original.detalhes[0], 'classificacoes'), false);
     await page.waitForURL(url => url.pathname === '/resultado-aluno');
-    const linha = page.getByRole('row').filter({ hasText: 'café' });
-    await expect(linha).toContainText('Acentuação · Código');
+    const linha = page.locator('.resposta-palavra').filter({ hasText: 'café' });
+    await expect(linha).toContainText('A escrita ficou diferente');
     const resultadoPath = `/Alunos/tentativas/${original.respostaDitadoId}/resultado`;
-    await expect.poll(async () => (await api('GET', resultadoPath, 200, undefined, escola.authAluno.token))
+    const historicoPath = `/Professores/turmas/${escola.turma.id}/alunos/${escola.authAluno.usuario.id}/ditados/${ditado.id}/tentativas`;
+    async function resultadoProfessor() {
+      const historico = await api('GET', historicoPath, 200, undefined, escola.token);
+      return historico.find(t => t.resultado.respostaDitadoId === original.respostaDitadoId).resultado;
+    }
+    await expect.poll(async () => (await resultadoProfessor())
       .detalhes[0].estadoAnaliseLlm, { timeout: 8000 }).toBe('Processando');
     console.log('Antes da reinicialização: nota 33.33, 3 lacunas, achado Código e processamento iniciado.');
     execFileSync('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', restartScript,
@@ -107,20 +113,19 @@ async function run() {
 
     await expect.poll(async () => {
       try {
-        const resultado = await api('GET', resultadoPath, 200, undefined, escola.authAluno.token);
+        const resultado = await resultadoProfessor();
         return resultado.detalhes.every(d => d.estadoAnaliseLlm === 'Concluida');
       } catch { return false; }
     }, { timeout: 40000, intervals: [500] }).toBe(true);
     await page.reload();
-    await expect(linha).toContainText('Acentuação · Código');
-    await expect(linha).toContainText('Achado simulado PER-64 · Correção IA');
-    await expect(linha).toContainText('Correção IA · Concluída');
-    await expect(page.getByText('33.3%', { exact: true })).toBeVisible();
-    await expect(page.getByText('(sem resposta)', { exact: true })).toBeVisible();
+    await expect(linha).toContainText('Preste atenção na escrita da palavra café.');
+    await expect(page.getByText('33.33%', { exact: true })).toBeVisible();
+    await expect(page.getByText('Sem resposta', { exact: true })).toBeVisible();
     const final = await api('GET', resultadoPath, 200, undefined, escola.authAluno.token);
     assert.equal(final.nota, original.nota);
-    assert.deepEqual(final.detalhes[0].classificacoes.map(c => c.erroCatalogoId), [acento.id, candidato.id]);
-    console.log(await page.getByRole('table').ariaSnapshot());
+    assert.equal(Object.hasOwn(final.detalhes[0], 'classificacoes'), false);
+    assert.deepEqual((await resultadoProfessor()).detalhes[0].classificacoes.map(c => c.erroCatalogoId),
+      [acento.id, candidato.id]);
     await api('GET', resultadoPath, 404, undefined, outra.authAluno.token);
     const externo = await browser.newPage();
     await loginAluno(externo, outra.acesso);

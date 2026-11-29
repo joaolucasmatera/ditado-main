@@ -3,7 +3,7 @@
     v-model="drawerLocal"
     :rail="rail"
     :temporary="mobile"
-    permanent
+    :permanent="!mobile"
     class="menu-lateral"
     color="#3d4f5c"
     width="260"
@@ -22,7 +22,10 @@
       <v-list-item-title class="text-white font-weight-bold text-body-1">
         {{ authStore.usuario?.nome || 'Administrador Temporário' }}
       </v-list-item-title>
-      <v-list-item-subtitle class="text-grey-lighten-1 text-body-2">
+      <v-list-item-subtitle
+        v-if="!authStore.ehAluno"
+        class="text-grey-lighten-1 text-body-2"
+      >
         {{ authStore.usuario?.login || 'admin@sga.com' }}
       </v-list-item-subtitle>
     </v-list-item>
@@ -54,7 +57,15 @@
           value="usuarios"
           to="/usuarios"
           class="menu-item mb-2 rounded-lg"
-        ></v-list-item>
+        >
+          <template #append>
+            <span
+              v-if="solicitacoesPendentes > 0"
+              class="solicitacoes-indicador"
+              :aria-label="`${solicitacoesPendentes} solicitações pendentes`"
+            >{{ solicitacoesPendentes }}</span>
+          </template>
+        </v-list-item>
 
         <v-list-item
           prepend-icon="mdi-file-document"
@@ -146,6 +157,7 @@ import { ref, computed, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { useDisplay } from 'vuetify'
+import { useSolicitacoesAcessoStore } from '@/stores/solicitacoesAcesso'
 
 const props = defineProps({
   drawer: Boolean
@@ -155,11 +167,13 @@ const emit = defineEmits(['update:drawer'])
 
 const router = useRouter()
 const authStore = useAuthStore()
+const solicitacoesAcesso = useSolicitacoesAcessoStore()
 const { mobile } = useDisplay()
 
 const drawerLocal = ref(props.drawer)
 const rail = ref(false)
 const snackbar = ref(false)
+const solicitacoesPendentes = computed(() => solicitacoesAcesso.solicitacoesPendentes.length)
 
 const rotaInicial = computed(() => {
   if (authStore.ehAdministrador) return '/admin'
@@ -187,6 +201,12 @@ const iniciais = computed(() => {
   return nome.split(' ').map(n => n[0]).join('').substring(0, 2).toUpperCase()
 })
 
+watch(
+  () => authStore.ehProfessor || authStore.ehAdministrador ? authStore.usuario?.id : null,
+  solicitacoesAcesso.carregar,
+  { immediate: true }
+)
+
 function funcionalidadeEmBreve() {
   snackbar.value = true
 }
@@ -211,6 +231,7 @@ function sair() {
 }
 
 .menu-item {
+  position: relative;
   color: rgba(255, 255, 255, 0.85) !important;
   transition: all 0.2s ease;
   margin-bottom: 4px;
@@ -224,6 +245,30 @@ function sair() {
 .menu-item.v-list-item--active {
   background-color: rgba(255, 255, 255, 0.15) !important;
   color: white !important;
+}
+
+.solicitacoes-indicador {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: #ef5350;
+  color: #fff;
+  font-size: 0.75rem;
+  font-weight: 700;
+  animation: badge-pulse 2.4s ease-in-out infinite;
+}
+
+@keyframes badge-pulse {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.08); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .solicitacoes-indicador { animation: none; }
 }
 
 .submenu-item {

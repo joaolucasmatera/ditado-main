@@ -138,6 +138,12 @@ const routes = [
         meta: { requerTipo: ['Professor', 'Administrador'] }
       },
       {
+        path: '/usuarios/cadastrar-alunos',
+        name: 'CadastroAlunos',
+        component: () => import('@/views/CadastroAlunos.vue'),
+        meta: { requerTipo: ['Professor', 'Administrador'] }
+      },
+      {
         path: '/turmas/:turmaId/ditados/:ditadoId/resultados',
         name: 'ResultadosDitadoProfessor',
         component: () => import('@/views/ResultadoDitado.vue'),

@@ -21,15 +21,25 @@
           <div class="text-center mb-8">
             <h1 class="text-h4 font-weight-bold mb-2">Entrar no Ditado</h1>
             <p class="text-body-1 text-grey-darken-1">
-              Digite suas credenciais para continuar
+              {{ perfil ? 'Digite suas credenciais para continuar' : 'Escolha como deseja entrar' }}
             </p>
           </div>
 
-          <v-form @submit.prevent="fazerLogin" ref="formulario">
-            <v-btn-toggle v-model="perfil" mandatory class="mb-6" divided>
-              <v-btn value="professor" class="text-none">Professor</v-btn>
-              <v-btn value="aluno" class="text-none">Aluno</v-btn>
-            </v-btn-toggle>
+          <div class="perfil-opcoes mb-6" role="group" aria-label="Escolha seu perfil">
+            <v-btn :color="perfil === 'professor' ? 'primary' : undefined" :variant="perfil === 'professor' ? 'flat' : 'outlined'"
+              :aria-pressed="perfil === 'professor'" class="text-none" @click="selecionarPerfil('professor')">
+              Professor
+            </v-btn>
+            <v-btn :color="perfil === 'aluno' ? 'primary' : undefined" :variant="perfil === 'aluno' ? 'flat' : 'outlined'"
+              :aria-pressed="perfil === 'aluno'" class="text-none" @click="selecionarPerfil('aluno')">
+              Aluno
+            </v-btn>
+          </div>
+
+          <v-form v-if="perfil" :key="perfil" validate-on="submit" @submit.prevent="fazerLogin" ref="formulario">
+            <p class="text-body-2 text-medium-emphasis mb-4" role="status">
+              Entrando como {{ perfil === 'professor' ? 'professor' : 'aluno' }}
+            </p>
             <!-- Campo Login -->
             <div v-if="perfil === 'professor'" class="mb-6">
               <label class="text-body-2 text-grey-darken-2 mb-2 d-block">
@@ -37,6 +47,7 @@
               </label>
               <v-text-field
                 v-model="login"
+                ref="campoLogin"
                 placeholder="seu@email.com"
                 variant="outlined"
                 density="comfortable"
@@ -65,7 +76,7 @@
             <template v-else>
               <div v-if="!primeiroAcesso || !primeiroAcessoEtapa" class="mb-6">
                 <label class="text-body-2 text-grey-darken-2 mb-2 d-block">Matrícula ou código de entrada</label>
-                <v-text-field v-model="matriculaOuCodigo" placeholder="Matrícula ou código de entrada" variant="outlined" density="comfortable" :rules="[regras.obrigatorio]" hide-details="auto" />
+                <v-text-field ref="campoMatricula" v-model="matriculaOuCodigo" placeholder="Matrícula ou código de entrada" variant="outlined" density="comfortable" :rules="[regras.obrigatorio]" hide-details="auto" />
                 <p class="text-caption text-grey-darken-1 mt-2">O código de entrada identifica a escola, a turma e o número na chamada. Ex.: <strong>E12-T34-N003</strong></p>
               </div>
               <div v-if="!primeiroAcesso || primeiroAcessoEtapa" class="mb-8">
@@ -88,21 +99,19 @@
             >
               {{ perfil === 'professor' ? 'Entrar como professor' : (primeiroAcesso && !primeiroAcessoEtapa ? 'Continuar' : primeiroAcesso ? 'Criar PIN' : 'Entrar como aluno') }}
             </v-btn>
-            <v-btn v-if="perfil === 'aluno'" variant="text" block class="text-none" @click="primeiroAcesso = !primeiroAcesso; primeiroAcessoEtapa = false; pin = ''">
-              {{ primeiroAcesso ? 'Voltar para entrar' : 'Primeiro login: criar PIN' }}
-            </v-btn>
-
             <!-- Link Cadastro -->
-            <div class="text-center">
+            <div v-if="!(perfil === 'aluno' && primeiroAcesso)" class="text-center">
               <span class="text-body-2 text-grey-darken-1">
                 Não tem conta? 
               </span>
-              <router-link 
-                to="/cadastro" 
+              <a
+                :href="router.resolve(linkCadastro).href"
                 class="text-primary text-decoration-none font-weight-medium"
+                @mousedown.prevent="abrirCadastro"
+                @click.prevent="abrirCadastro"
               >
                 Cadastre-se
-              </router-link>
+              </a>
             </div>
           </v-form>
 
@@ -139,7 +148,7 @@
 </template>
 
 <script setup>
-import { ref } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 
@@ -151,18 +160,65 @@ const login = ref('')
 const senha = ref('')
 const matriculaOuCodigo = ref('')
 const pin = ref('')
-const perfil = ref(route.query.perfil === 'aluno' ? 'aluno' : 'professor')
+const perfil = ref(route.query.perfil === 'aluno' ? 'aluno' : null)
 const primeiroAcesso = ref(route.query.primeiroAcesso === '1')
 const primeiroAcessoEtapa = ref(false)
 const mostrarSenha = ref(false)
 const carregando = ref(false)
 const erro = ref(null)
 const formulario = ref(null)
+const campoLogin = ref(null)
+const campoMatricula = ref(null)
+
+const linkCadastro = computed(() => perfil.value === 'aluno'
+  ? { name: 'Login', query: { perfil: 'aluno', primeiroAcesso: '1' } }
+  : { name: 'Cadastro' })
 
 const regras = {
   obrigatorio: v => !!v || 'Campo obrigatório',
   pin: v => String(v || '').length >= 4 || 'O PIN deve ter no mínimo 4 caracteres'
 }
+
+function limparFormulario() {
+  formulario.value?.resetValidation()
+  login.value = ''
+  senha.value = ''
+  matriculaOuCodigo.value = ''
+  pin.value = ''
+  primeiroAcesso.value = false
+  primeiroAcessoEtapa.value = false
+  erro.value = null
+}
+
+function selecionarPerfil(novoPerfil) {
+  if (perfil.value === novoPerfil) return
+  limparFormulario()
+  perfil.value = novoPerfil
+  router.replace({
+    name: 'Login',
+    query: novoPerfil === 'aluno' ? { perfil: 'aluno' } : {}
+  })
+}
+
+function abrirCadastro() {
+  if (perfil.value === 'professor') {
+    router.push({ name: 'Cadastro' })
+    return
+  }
+  if (primeiroAcesso.value) return
+  primeiroAcesso.value = true
+  primeiroAcessoEtapa.value = false
+  pin.value = ''
+  erro.value = null
+  router.push(linkCadastro.value)
+}
+
+watch(perfil, async novoPerfil => {
+  if (!novoPerfil) return
+  await nextTick()
+  formulario.value?.resetValidation()
+  ;(novoPerfil === 'professor' ? campoLogin : campoMatricula).value?.focus()
+}, { immediate: true })
 
 function redirecionarUsuario() {
   if (authStore.ehAdministrador) router.push('/admin')
@@ -201,11 +257,11 @@ async function fazerLogin() {
     
     redirecionarUsuario()
   } catch (e) {
-    // Tratar erros específicos da API
-    if (e.response?.data?.mensagem) {
-      erro.value = e.response.data.mensagem
+    const mensagem = e.response?.data?.mensagem
+    if (mensagem && !/^login ou senha\b/i.test(mensagem)) {
+      erro.value = mensagem
     } else if (e.response?.status === 401) {
-      erro.value = 'Email ou senha inválidos, ou acesso não foi aprovado'
+      erro.value = perfil.value === 'aluno' ? 'Confira a matrícula ou o código e o PIN.' : 'E-mail ou senha incorretos.'
     } else if (e.response?.data?.message) {
       erro.value = e.response.data.message
     } else if (e.response?.data?.title) {
@@ -223,6 +279,16 @@ async function fazerLogin() {
 </script>
 
 <style scoped>
+.perfil-opcoes {
+  display: flex;
+  width: 100%;
+}
+
+.perfil-opcoes :deep(.v-btn) {
+  flex: 1 1 0;
+  min-height: 56px;
+}
+
 .gap-4 {
   gap: 16px;
 }

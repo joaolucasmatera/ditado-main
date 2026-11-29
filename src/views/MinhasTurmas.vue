@@ -58,7 +58,7 @@
                 <div class="d-flex align-center justify-space-between">
                   <span>{{ turma.nome }}</span>
                   <v-chip color="white" text-color="primary" size="small">
-                    {{ turma.ditados?.length || 0 }} ditados
+                    {{ turma.ditadosCount }} {{ turma.ditadosCount === 1 ? 'ditado' : 'ditados' }}
                   </v-chip>
                 </div>
               </v-card-title>
@@ -80,7 +80,7 @@
                 <div class="d-flex align-center gap-2">
                   <v-icon size="small" color="grey-darken-1">mdi-account-multiple</v-icon>
                   <span class="text-caption text-grey-darken-1">
-                    {{ turma.totalAlunos || 0 }} alunos
+                    {{ turma.alunosCount }} {{ turma.alunosCount === 1 ? 'aluno' : 'alunos' }}
                   </span>
                 </div>
               </v-card-text>
@@ -253,8 +253,20 @@ async function carregarMinhasTurmas() {
       return
     }
     // Chamar a função da API que retorna apenas as turmas do aluno
-    const turmas = await turmaService.listarDosAlunos(alunoId)
-    minhasTurmas.value = turmas
+    const [turmas, meusDitados] = await Promise.all([
+      turmaService.listarDosAlunos(alunoId),
+      alunoService.listarMeusDitados()
+    ])
+    minhasTurmas.value = turmas.map(turma => {
+      const ditadosDaTurma = meusDitados.filter(ditado =>
+        ditado.turmas?.some(vinculo => Number(vinculo.turmaId) === Number(turma.id))
+      )
+      return {
+        ...turma,
+        ditadosCount: ditadosDaTurma.length,
+        alunosCount: turma.alunos?.length ?? turma.totalAlunos ?? turma.quantidadeAlunos ?? 0
+      }
+    })
   } catch (erro) {
     console.error('Erro ao carregar minhas turmas:', erro)
     mostrarSnackbar('Erro ao carregar turmas', 'error')

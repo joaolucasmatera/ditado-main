@@ -182,40 +182,11 @@
 
         <v-card-text class="pa-6">
           <v-form ref="formTurma">
-            <v-text-field
-              v-model="formDados.nome"
-              label="Nome da Turma"
-              placeholder="Ex: 5º Ano A"
-              variant="outlined"
-              density="comfortable"
-              :rules="[regras.obrigatorio]"
-              class="mb-4"
+            <CamposObrigatoriosTurma
+              v-model:nome="formDados.nome"
+              v-model:serie="formDados.serie"
+              v-model:ano-letivo="formDados.anoLetivo"
             />
-
-            <v-row class="mb-4">
-              <v-col cols="12" sm="6">
-                <v-select
-                  v-model="formDados.serie"
-                  label="Ano"
-                  :items="[1, 2, 3, 4, 5, 6, 7, 8, 9]"
-                  variant="outlined"
-                  density="comfortable"
-                  :rules="[regras.obrigatorio]"
-                  hide-details="auto"
-                />
-              </v-col>
-              <v-col cols="12" sm="6">
-                <v-text-field
-                  v-model.number="formDados.anoLetivo"
-                  label="Ano Letivo"
-                  type="number"
-                  variant="outlined"
-                  density="comfortable"
-                  :rules="[regras.obrigatorio]"
-                  hide-details="auto"
-                />
-              </v-col>
-            </v-row>
 
             <v-text-field
               v-model="formDados.semestre"
@@ -468,6 +439,7 @@ import { useAuthStore } from '@/stores/auth'
 import { turmaService } from '@/services/turmaService'
 import { ditadoService } from '@/services/ditadoService'
 import { usuarioService } from '@/services/usuarioService'
+import CamposObrigatoriosTurma from '@/components/CamposObrigatoriosTurma.vue'
 
 const router = useRouter()
 const authStore = useAuthStore()
@@ -523,10 +495,6 @@ const headers = [
   { title: 'Data de Criação', key: 'dataCriacao', sortable: true },
   { title: 'Ações', key: 'acoes', sortable: false, align: 'center' }
 ]
-
-const regras = {
-  obrigatorio: v => (v !== null && v !== undefined && v !== '') || 'Campo obrigatório'
-}
 
 onMounted(async () => {
   await Promise.all([

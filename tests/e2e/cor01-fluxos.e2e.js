@@ -22,6 +22,7 @@ async function api(method, route, expected, body, token) {
 
 async function loginProfessor(page, login, senha) {
   await page.goto(`${baseUrl}/login`);
+  await page.getByRole('button', { name: 'Professor', exact: true }).click();
   await page.getByPlaceholder('seu@email.com').fill(login);
   await page.getByPlaceholder('Digite sua senha').fill(senha);
   await page.getByRole('button', { name: 'Entrar como professor', exact: true }).click();
@@ -121,7 +122,8 @@ async function run() {
 
     await student.goto(`${baseUrl}/login`);
     await student.getByRole('button', { name: 'Aluno', exact: true }).click();
-    await student.getByRole('button', { name: 'Primeiro login: criar PIN' }).click();
+    await student.getByRole('link', { name: 'Cadastre-se', exact: true }).click();
+    await student.waitForURL('**/login?perfil=aluno&primeiroAcesso=1');
     await student.getByPlaceholder('Matrícula ou código de entrada', { exact: true }).fill(aluno.codigoCadastro);
     await student.getByRole('button', { name: 'Continuar', exact: true }).click();
     await student.getByPlaceholder('Crie seu PIN (mínimo 4 caracteres)').fill('1357');
@@ -138,10 +140,13 @@ async function run() {
     assert.equal(resposta.status(), 200);
     const resultado = await resposta.json();
     assert.equal(resultado.acertos, 1);
-    assert.deepEqual(resultado.detalhes[0].classificacoes.map(c => c.erroCatalogoId).sort((a, b) => a - b),
+    const historico = await api('GET', `/Professores/turmas/${turma.id}/alunos/${aluno.id}/ditados/${ditado.id}/tentativas`,
+      200, undefined, auth.token);
+    assert.deepEqual(historico[0].resultado.detalhes[0].classificacoes.map(c => c.erroCatalogoId).sort((a, b) => a - b),
       [acento.id, caixa.id].sort((a, b) => a - b));
+    assert.equal(Object.hasOwn(resultado.detalhes[0], 'classificacoes'), false);
     await student.waitForURL(url => url.pathname === '/resultado-aluno');
-    await student.getByText('Não classificado · revisar', { exact: true }).waitFor();
+    await student.getByText('A escrita ficou diferente', { exact: true }).first().waitFor();
     await student.getByRole('button', { name: 'Voltar para Meus Ditados' }).click();
     await student.getByRole('button', { name: 'Resultados', exact: true }).click();
     await student.waitForURL(url => url.searchParams.get('tentativa') === String(resultado.respostaDitadoId));
@@ -155,7 +160,10 @@ async function run() {
     const resultadoSegundo = await api('POST', `/Ditados/${ditado.id}/submeter`, 200, {
       respostas: [{ segmentoId: primeiroSegmento, resposta: 'cafe' }]
     }, segundoLogin.token);
-    assert.equal(resultadoSegundo.detalhes[0].classificacoes[0].erroCatalogoId, acento.id);
+    assert.equal(resultadoSegundo.detalhes[0].correto, false);
+    const historicoSegundo = await api('GET',
+      `/Professores/turmas/${turma.id}/alunos/${segundoAluno.id}/ditados/${ditado.id}/tentativas`, 200, undefined, auth.token);
+    assert.equal(historicoSegundo[0].resultado.detalhes[0].classificacoes[0].erroCatalogoId, acento.id);
     console.log('PASS escola e turma com nomes longos geram códigos distintos para chamadas 1 e 999 e permitem PIN, login e submissão dos dois alunos.');
 
     await page.goto(`${baseUrl}/cadastro-ditado/${ditado.id}`);

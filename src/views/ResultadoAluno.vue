@@ -1,116 +1,115 @@
 <template>
   <v-container>
-    <div v-if="carregando" class="text-center py-12">
+    <div v-if="carregando && !resultado" class="text-center py-12">
       <v-progress-circular indeterminate color="primary" size="64"></v-progress-circular>
       <p class="text-grey mt-4">Carregando resultado...</p>
     </div>
 
     <v-row v-else-if="resultado">
       <v-col cols="12">
-        <!-- Card de Nota Perfeita -->
-        <v-card v-if="resultado.nota === 100" elevation="4" class="mb-6 perfection-card">
-          <v-card-text class="pa-8 text-center">
-            <div class="trophy-container">
-              <v-icon size="80" color="amber-darken-1" class="trophy-icon">mdi-trophy</v-icon>
-            </div>
-            <h2 class="text-h4 font-weight-bold mt-4 mb-2 text-amber-darken-2">🎉 Nota Perfeita! 🎉</h2>
-            <p class="text-h6 mb-3">Você acertou todas as palavras!</p>
-            <div class="stars-container">
-              <v-icon v-for="i in 3" :key="i" size="32" color="amber" class="star-icon">mdi-star</v-icon>
-            </div>
-          </v-card-text>
-        </v-card>
-
         <!-- Resumo do Resultado -->
         <v-card elevation="1" class="mb-6">
-          <v-card-title class="pa-6 d-flex align-center border-b bg-success-lighten-5">
+          <v-card-title class="titulo-resultado d-flex align-center border-b">
             <v-icon class="mr-3" color="success" size="large">mdi-check-circle</v-icon>
             <span class="text-h5 font-weight-bold">Ditado Concluído!</span>
           </v-card-title>
-          <v-card-text class="pa-6">
-            <v-row>
-              <v-col cols="12" md="3">
-                <v-list-item>
-                  <v-list-item-subtitle class="text-caption">Sua Nota</v-list-item-subtitle>
-                  <v-list-item-title class="text-h4 font-weight-bold" :class="obterCorNota(resultado.nota)">
-                    {{ resultado.nota?.toFixed(1) }}%
-                  </v-list-item-title>
+          <v-card-text class="resumo-resultado">
+            <v-select v-if="tentativas.length || carregandoHistorico"
+              :model-value="resultado.respostaDitadoId" :items="opcoesTentativa"
+              :loading="carregando || carregandoHistorico" :readonly="carregando || carregandoHistorico"
+              label="Tentativa" variant="outlined" density="comfortable" hide-details="auto"
+              class="seletor-tentativa mb-4" @update:model-value="selecionarTentativa">
+              <template #selection="{ item }">
+                <span v-if="item.raw.estrelas != null" class="tentativa-selecionada">
+                  {{ item.title }}
+                  <span class="estrelas-seletor" role="img" :aria-label="`${item.raw.estrelas} de 3 estrelas`">
+                    <v-icon v-for="i in 3" :key="i" size="17" aria-hidden="true"
+                      :class="{ 'estrela-seletor-ganha': i <= item.raw.estrelas }"
+                      :icon="i <= item.raw.estrelas ? 'mdi-star' : 'mdi-star-outline'" />
+                  </span>
+                </span>
+              </template>
+              <template #item="{ props, item }">
+                <v-list-item v-bind="props" role="option">
+                  <template #append>
+                    <span class="estrelas-seletor" role="img" :aria-label="`${item.raw.estrelas} de 3 estrelas`">
+                      <v-icon v-for="i in 3" :key="i" size="17" aria-hidden="true"
+                        :class="{ 'estrela-seletor-ganha': i <= item.raw.estrelas }"
+                        :icon="i <= item.raw.estrelas ? 'mdi-star' : 'mdi-star-outline'" />
+                    </span>
+                  </template>
                 </v-list-item>
-              </v-col>
-              <v-col cols="12" md="3">
-                <v-list-item>
-                  <v-list-item-subtitle>Total de Palavras</v-list-item-subtitle>
-                  <v-list-item-title class="text-h6">{{ resultado.totalLacunas }}</v-list-item-title>
-                </v-list-item>
-              </v-col>
-              <v-col cols="12" md="3">
-                <v-list-item>
-                  <v-list-item-subtitle>Acertos</v-list-item-subtitle>
-                  <v-list-item-title class="text-h6 text-success">{{ resultado.acertos }}</v-list-item-title>
-                </v-list-item>
-              </v-col>
-              <v-col cols="12" md="3">
-                <v-list-item>
-                  <v-list-item-subtitle>Erros</v-list-item-subtitle>
-                  <v-list-item-title class="text-h6 text-error">{{ resultado.erros }}</v-list-item-title>
-                </v-list-item>
-              </v-col>
-            </v-row>
+              </template>
+            </v-select>
+            <p v-else-if="falhaHistorico" class="text-body-2 mb-4" role="status">
+              Não foi possível carregar as outras tentativas.
+            </p>
+            <div class="painel-estrelas">
+              <h2 class="incentivo-resultado">{{ incentivo }}</h2>
+              <div class="estrelas-nota" role="img" :aria-label="`${estrelas} de 3 estrelas`">
+                <span v-for="i in 3" :key="i" class="estrela-nota" aria-hidden="true"
+                  :class="{ 'estrela-preenchida': i <= estrelas }"></span>
+              </div>
+              <p class="progresso-resultado">
+                {{ resultado.acertos }} de {{ resultado.totalLacunas }}
+                {{ resultado.totalLacunas === 1 ? 'palavra certa' : 'palavras certas' }}{{ resultado.nota === 100 ? ', incrível!' : '!' }}
+              </p>
+              <p v-if="resultado.nota <= 70 && faltamPalavras > 0" class="proximo-objetivo">
+                {{ faltamPalavras === 1 ? 'Falta 1 palavra' : `Faltam ${faltamPalavras} palavras` }} para a terceira estrela.
+              </p>
+              <div v-if="comemorar" class="confetes-nota" aria-hidden="true"
+                @animationend="comemorar = false" @animationcancel="comemorar = false">
+                <span v-for="i in 12" :key="i" class="confete" :style="{ '--confete-i': i }"></span>
+              </div>
+            </div>
+            <dl class="metricas-resultado">
+              <div><dt>Nota</dt><dd>{{ resultado.nota }}%</dd></div>
+              <div><dt>Acertos</dt><dd class="metrica-acertos">{{ resultado.acertos }}</dd></div>
+              <div><dt>Erros</dt><dd class="metrica-erros">{{ resultado.erros }}</dd></div>
+            </dl>
           </v-card-text>
         </v-card>
 
-        <!-- Detalhes das Respostas -->
+        <!-- Respostas e dicas -->
         <v-card elevation="1" class="mb-6">
-          <v-card-title class="pa-6 d-flex align-center border-b">
-            <v-icon class="mr-3" color="info">mdi-text-box-check</v-icon>
-            <span class="text-h6 font-weight-bold">Detalhes das Respostas</span>
-          </v-card-title>
-          <v-card-text class="pa-0">
-            <v-table>
-              <thead>
-                <tr>
-                  <th class="text-center">#</th>
-                  <th class="text-left">Sua Resposta</th>
-                  <th class="text-left">Resposta Esperada</th>
-                  <th class="text-center">Resultado</th>
-                  <th class="text-left">Tipo de Erro</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr v-for="(detalhe, index) in resultado.detalhes" :key="detalhe.segmentoId" :class="detalhe.correto ? 'bg-success-lighten-5' : 'bg-error-lighten-5'">
-                  <td class="text-center font-weight-bold">{{ index + 1 }}</td>
-                  <td>
-                    <span :class="detalhe.correto ? 'text-success font-weight-bold' : 'text-error font-weight-bold'">
-                      {{ detalhe.respostaAusente ? '(sem resposta)' : detalhe.respostaFornecida || '(vazio)' }}
-                    </span>
-                  </td>
-                  <td class="font-weight-medium">{{ detalhe.respostaEsperada }}</td>
-                  <td class="text-center">
-                    <v-icon :color="detalhe.correto ? 'success' : 'error'">
-                      {{ detalhe.correto ? 'mdi-check-circle' : 'mdi-close-circle' }}
+          <v-card-title class="px-4 px-sm-6 pt-5 text-h6 font-weight-bold">Suas palavras</v-card-title>
+          <v-card-text class="px-4 px-sm-6">
+            <ol class="lista-respostas">
+              <li v-for="detalhe in resultado.detalhes" :key="detalhe.segmentoId" class="resposta-palavra">
+                <p class="d-flex align-center ga-2 font-weight-bold mb-2">
+                  <v-icon :color="detalhe.correto ? 'success' : 'warning'" aria-hidden="true">
+                    {{ detalhe.correto ? 'mdi-check-circle-outline' : 'mdi-pencil-outline' }}
+                  </v-icon>
+                  {{ detalhe.correto ? 'Você acertou!' : detalhe.respostaAusente ? 'Faltou responder' : 'A escrita ficou diferente' }}
+                </p>
+                <dl class="comparacao-palavras">
+                  <div>
+                    <dt>Você escreveu</dt>
+                    <dd>{{ detalhe.respostaAusente || !detalhe.respostaFornecida ? 'Sem resposta' : detalhe.respostaFornecida }}</dd>
+                  </div>
+                  <div>
+                    <dt>Resposta certa</dt>
+                    <dd>{{ detalhe.respostaEsperada }}</dd>
+                  </div>
+                </dl>
+
+                <template v-if="!detalhe.correto">
+                  <div v-if="detalhe.dicas?.length" class="mt-3">
+                    <p class="font-weight-bold mb-1">{{ detalhe.dicas.length === 1 ? 'Dica' : 'Dicas' }}</p>
+                    <p v-for="dica in detalhe.dicas" :key="dica" class="dica-palavra mb-1">{{ dica }}</p>
+                  </div>
+                  <p v-else-if="!estadosDica[detalhe.estadoDica]" class="mt-3 mb-0">
+                    Leia a resposta certa e tente escrever de novo.
+                  </p>
+                  <p v-if="estadosDica[detalhe.estadoDica]" class="estado-dica d-flex align-start ga-2 mt-3 mb-0">
+                    <v-icon :color="estadosDica[detalhe.estadoDica].cor" aria-hidden="true">
+                      {{ estadosDica[detalhe.estadoDica].icone }}
                     </v-icon>
-                  </td>
-                  <td>
-                    <ul v-if="classificacoesVisiveis(detalhe).length" class="lista-classificacoes py-1">
-                      <li v-for="tipoErro in classificacoesVisiveis(detalhe)" :key="`${tipoErro.origem}:${tipoErro.id}`" class="mb-1">
-                        <v-chip color="error" size="small" variant="outlined">
-                          {{ tipoErro.nome }} · {{ rotuloOrigemCorrecao(tipoErro.origem) }}
-                        </v-chip>
-                        <span class="d-block text-caption text-medium-emphasis">
-                          <template v-if="tipoErro.categoriaPedagogica">Categoria: </template>{{ rotuloCategoriaPedagogica(tipoErro.categoriaPedagogica) }}
-                        </span>
-                      </li>
-                    </ul>
-                    <v-chip v-else-if="!detalhe.correto && detalhe.estadoClassificacao === 'NaoClassificado'" color="warning" size="small" variant="outlined">
-                      Não classificado · revisar
-                    </v-chip>
-                    <p v-if="detalhe.estadoAnaliseLlm" class="text-caption mt-1">
-                      Correção IA · {{ estadosLlm[detalhe.estadoAnaliseLlm] }}
-                    </p>
-                  </td>
-                </tr>
-              </tbody>
-            </v-table>
+                    {{ estadosDica[detalhe.estadoDica].texto }}
+                  </p>
+                </template>
+              </li>
+            </ol>
           </v-card-text>
         </v-card>
 
@@ -132,15 +131,48 @@
 </template>
 
 <script setup>
-import { ref, onMounted } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { ditadoService } from '@/services/ditadoService';
-import { classificacoesVisiveis, estadosLlm, rotuloCategoriaPedagogica, rotuloOrigemCorrecao } from '@/utils/resultadosDitado';
+import { consumirTentativaPerfeita } from '@/utils/comemoracaoResultado';
 
 const route = useRoute();
 const router = useRouter();
 const resultado = ref(null);
 const carregando = ref(true);
+const tentativas = ref([]);
+const carregandoHistorico = ref(false);
+const falhaHistorico = ref(false);
+const comemorar = ref(false);
+const faltamPalavras = computed(() => resultado.value.totalLacunas - resultado.value.acertos);
+const notaTentativa = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 2 });
+const opcoesTentativa = computed(() => tentativas.value.map((tentativa, indice) => ({
+  title: `Tentativa ${indice + 1} · ${notaTentativa.format(tentativa.nota)}%`,
+  value: tentativa.tentativaId,
+  estrelas: estrelasPorNota(tentativa.nota),
+})).reverse());
+
+function estrelasPorNota(nota) {
+  if (nota === 0) return 0;
+  if (nota === 100) return 3;
+  return nota < 40 ? 1 : 2;
+}
+
+const estrelas = computed(() => estrelasPorNota(resultado.value.nota));
+
+const incentivo = computed(() => {
+  const nota = resultado.value.nota;
+  if (nota === 100) return 'UAU! Você acertou tudo, deve ser um gênio do português!';
+  if (nota > 70) return 'Nossa, mas foi quase! Mais uma tentativa e você consegue!';
+  if (nota >= 40) return 'Uau, você é esperto, hein? Mas ainda precisa estudar mais.';
+  return 'Todo mundo erra de vez em quando, o importante é não desistir!';
+});
+
+const estadosDica = {
+  Aguardando: { texto: 'Sua dica ainda está sendo preparada.', icone: 'mdi-clock-outline', cor: 'info' },
+  EmRevisao: { texto: 'Esta palavra ainda está em revisão.', icone: 'mdi-magnify', cor: 'warning' },
+  Indisponivel: { texto: 'Uma parte da correção não ficou pronta.', icone: 'mdi-alert-circle-outline', cor: 'error' },
+};
 
 const snackbar = ref({
   show: false,
@@ -148,23 +180,60 @@ const snackbar = ref({
   color: 'info',
 });
 
-onMounted(async () => {
-  try {
-    resultado.value = route.query.tentativa
-      ? await ditadoService.obterMeuResultado(route.query.tentativa)
-      : window.history.state?.resultado;
-    if (!resultado.value) mostrarSnackbar('Resultado indisponível.', 'error');
-  } catch {
-    mostrarSnackbar('Resultado indisponível.', 'error');
-  } finally {
+watch(() => route.query.tentativa, async (tentativa, _, onCleanup) => {
+  let ativa = true;
+  onCleanup(() => { ativa = false; });
+
+  const tentativaPerfeita = consumirTentativaPerfeita(tentativa);
+  const anterior = resultado.value?.respostaDitadoId;
+  comemorar.value = false;
+  if (anterior != null && tentativa === String(anterior)) {
     carregando.value = false;
+    return;
+  }
+
+  carregando.value = true;
+  try {
+    const novoResultado = tentativa != null
+      ? await ditadoService.obterMeuResultado(Number(tentativa))
+      : window.history.state?.resultado;
+    if (!ativa) return;
+    if (!novoResultado) throw new Error('Resultado indisponível.');
+    resultado.value = novoResultado;
+    comemorar.value = tentativaPerfeita && novoResultado.nota === 100 &&
+      !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  } catch {
+    if (!ativa) return;
+    mostrarSnackbar('Resultado indisponível.', 'error');
+    if (anterior != null) {
+      await router.replace({ query: { ...route.query, tentativa: anterior } });
+    }
+  } finally {
+    if (ativa) carregando.value = false;
+  }
+}, { immediate: true });
+
+watch(() => resultado.value?.ditadoId, async (ditadoId, _, onCleanup) => {
+  tentativas.value = [];
+  falhaHistorico.value = false;
+  if (!ditadoId) return;
+
+  let ativa = true;
+  onCleanup(() => { ativa = false; });
+  carregandoHistorico.value = true;
+  try {
+    const historico = await ditadoService.listarMinhasTentativas(ditadoId);
+    if (ativa) tentativas.value = historico;
+  } catch {
+    if (ativa) falhaHistorico.value = true;
+  } finally {
+    if (ativa) carregandoHistorico.value = false;
   }
 });
 
-function obterCorNota(nota) {
-  if (nota >= 80) return 'success';
-  if (nota >= 60) return 'warning';
-  return 'error';
+function selecionarTentativa(tentativa) {
+  if (tentativa === resultado.value?.respostaDitadoId) return;
+  return router.push({ query: { ...route.query, tentativa } });
 }
 
 function voltarParaDitados() {
@@ -181,85 +250,271 @@ function mostrarSnackbar(mensagem, cor = 'info') {
 </script>
 
 <style scoped>
-.lista-classificacoes {
+.lista-respostas {
+  display: grid;
+  gap: 12px;
   list-style: none;
-  padding-inline-start: 0;
+  padding: 0;
+}
+
+.resposta-palavra {
+  min-width: 0;
+  padding: 14px;
+  border: 1px solid rgba(var(--v-theme-on-surface), 0.12);
+  border-radius: 12px;
+  overflow-wrap: anywhere;
+}
+
+.comparacao-palavras {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.comparacao-palavras dt {
+  font-size: 0.875rem;
+  color: rgba(var(--v-theme-on-surface), 0.74);
+}
+
+.comparacao-palavras dd {
+  font-weight: 600;
+}
+
+.dica-palavra {
+  white-space: pre-line;
+}
+
+.estado-dica {
+  font-size: 0.875rem;
 }
 .border-b {
   border-bottom: 1px solid #e0e0e0;
 }
 
-/* Card de nota perfeita */
-.perfection-card {
-  background: linear-gradient(135deg, #fff9c4 0%, #fff59d 100%);
-  border: 2px solid #ffc107;
-  position: relative;
-  overflow: hidden;
+.titulo-resultado,
+.resumo-resultado {
+  padding: clamp(1rem, 3vw, 2rem);
 }
 
-.perfection-card::before {
+.titulo-resultado {
+  white-space: normal;
+}
+
+.seletor-tentativa {
+  max-width: 30rem;
+}
+
+.tentativa-selecionada {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.2rem 0.6rem;
+}
+
+.estrelas-seletor {
+  display: inline-flex;
+  flex-shrink: 0;
+  gap: 0.1rem;
+  color: rgb(var(--v-theme-primary));
+}
+
+.estrela-seletor-ganha {
+  color: color-mix(in srgb, rgb(var(--v-theme-warning)) 66%, rgb(var(--v-theme-primary)));
+}
+
+.painel-estrelas {
+  --azul: rgb(var(--v-theme-accent));
+  --marinho: rgb(var(--v-theme-primary));
+  --ouro: rgb(var(--v-theme-warning));
+  --estrela-forma: polygon(50% 0%, 66% 33%, 100% 38%, 75% 63%, 81% 98%, 50% 81%, 19% 98%, 25% 63%, 0% 38%, 34% 33%);
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  border-radius: 18px;
+  padding: clamp(1.35rem, 3vw, 2.2rem) clamp(0.85rem, 4vw, 2rem);
+  text-align: center;
+  color: var(--marinho);
+  background: radial-gradient(ellipse at center, #f8fcff, color-mix(in srgb, var(--azul) 16%, white));
+}
+
+@supports (clip-path: shape(from 0 0, line to 100% 100%, close)) {
+  .painel-estrelas {
+    --estrela-forma: shape(from 44% 9%, curve to 56% 9% with 47% 2% / 53% 2%,
+      line to 67% 31%, curve to 72% 35% with 68% 33% / 70% 34%,
+      line to 93% 39%, curve to 97% 51% with 100% 40% / 102% 46%,
+      line to 80% 67%, curve to 79% 73% with 78% 69% / 78% 71%,
+      line to 82% 91%, curve to 73% 98% with 84% 98% / 79% 101%,
+      line to 53% 88%, curve to 47% 88% with 51% 87% / 49% 87%,
+      line to 27% 98%, curve to 18% 91% with 21% 101% / 16% 98%,
+      line to 21% 73%, curve to 20% 67% with 22% 71% / 22% 69%,
+      line to 3% 51%, curve to 7% 39% with -2% 46% / 0% 40%,
+      line to 28% 35%, curve to 33% 31% with 30% 34% / 32% 33%, close);
+  }
+}
+
+.painel-estrelas::before,
+.painel-estrelas::after {
   content: '';
   position: absolute;
-  top: -50%;
-  left: -50%;
-  width: 200%;
-  height: 200%;
-  background: radial-gradient(circle, rgba(255, 193, 7, 0.1) 0%, transparent 70%);
-  animation: shimmer 3s ease-in-out infinite;
+  z-index: -1;
+  bottom: 0;
+  width: min(26%, 220px);
+  height: clamp(28px, 5vw, 54px);
+  background:
+    radial-gradient(ellipse at 29% 139%, #e0f1fb 52%, transparent 53%),
+    radial-gradient(ellipse at 57% 120%, #d7ebfa 49%, transparent 50%),
+    radial-gradient(ellipse at 0 100%, #cde7f8 57%, transparent 58%);
 }
 
-@keyframes shimmer {
-  0%, 100% {
-    transform: translate(0, 0);
-  }
-  50% {
-    transform: translate(10%, 10%);
-  }
+.painel-estrelas::before { left: 0; }
+.painel-estrelas::after { right: 0; transform: scaleX(-1); }
+
+.incentivo-resultado {
+  max-width: 29ch;
+  margin: 0 auto;
+  font-family: 'Trebuchet MS', sans-serif;
+  font-size: clamp(1.2rem, 3vw, 2.55rem);
+  font-weight: 800;
+  line-height: 1.12;
+  letter-spacing: -0.025em;
+  text-wrap: balance;
 }
 
-.trophy-container {
-  position: relative;
-  display: inline-block;
-}
-
-.trophy-icon {
-  animation: float 2s ease-in-out infinite;
-}
-
-@keyframes float {
-  0%, 100% {
-    transform: translateY(0px);
-  }
-  50% {
-    transform: translateY(-10px);
-  }
-}
-
-.stars-container {
+.estrelas-nota {
+  --estrela-tamanho: clamp(50px, 15vw, 120px);
   display: flex;
   justify-content: center;
-  gap: 12px;
-  margin-top: 8px;
+  align-items: end;
+  gap: clamp(4px, 1.2vw, 12px);
+  margin: clamp(0.9rem, 2vw, 1.4rem) 0;
 }
 
-.star-icon {
-  animation: pulse 1.5s ease-in-out infinite;
+.estrela-nota {
+  position: relative;
+  width: var(--estrela-tamanho);
+  aspect-ratio: 1;
 }
 
-.star-icon:nth-child(2) {
-  animation-delay: 0.3s;
+.estrela-nota:nth-child(2) {
+  width: calc(1.28 * var(--estrela-tamanho));
 }
 
-.star-icon:nth-child(3) {
-  animation-delay: 0.6s;
+.estrela-nota::before,
+.estrela-nota::after {
+  content: '';
+  position: absolute;
+  clip-path: var(--estrela-forma);
 }
 
-@keyframes pulse {
-  0%, 100% {
-    transform: scale(1);
+.estrela-nota::before {
+  inset: 0;
+  background: color-mix(in srgb, var(--azul) 66%, var(--marinho));
+}
+
+.estrela-nota::after {
+  inset: 7%;
+  background: #edf7fd;
+}
+
+.estrela-preenchida {
+  filter: drop-shadow(0 5px 6px color-mix(in srgb, var(--ouro) 34%, transparent));
+}
+
+.estrela-preenchida::before {
+  background: linear-gradient(145deg, #fff5cb, var(--ouro) 52%,
+    color-mix(in srgb, var(--ouro) 72%, var(--marinho)));
+}
+
+.estrela-preenchida::after {
+  inset: 4% 4% 7%;
+  background: radial-gradient(ellipse at 34% 28%, #fff5b8, transparent 48%),
+    linear-gradient(145deg, #fff0a0 12%, color-mix(in srgb, var(--ouro) 48%, #ffed83) 46%, var(--ouro) 91%);
+}
+
+.progresso-resultado {
+  font-size: clamp(1.05rem, 2vw, 1.6rem);
+  font-weight: 800;
+  line-height: 1.2;
+}
+
+.proximo-objetivo {
+  margin-top: 0.35rem;
+  font-size: clamp(0.875rem, 1.5vw, 1.1rem);
+  line-height: 1.4;
+}
+
+.metricas-resultado {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.35rem;
+  margin-top: clamp(1rem, 2vw, 1.65rem);
+  text-align: center;
+}
+
+.metricas-resultado dt {
+  color: rgb(var(--v-theme-primary));
+  font-size: clamp(0.875rem, 1.5vw, 1.05rem);
+}
+
+.metricas-resultado dd {
+  font-size: clamp(1.3rem, 3vw, 2.4rem);
+  line-height: 1.15;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.metrica-acertos {
+  color: color-mix(in srgb, rgb(var(--v-theme-success)) 55%, rgb(var(--v-theme-primary)));
+}
+
+.metrica-erros {
+  color: color-mix(in srgb, rgb(var(--v-theme-error)) 74%, rgb(var(--v-theme-primary)));
+}
+
+.confetes-nota {
+  --duracao-confetes: 480ms;
+  position: absolute;
+  top: 52%;
+  left: 50%;
+  pointer-events: none;
+}
+
+.confete {
+  --distancia-x: calc((var(--confete-i) - 6.5) * clamp(19px, 4vw, 42px));
+  position: absolute;
+  width: 6px;
+  height: 9px;
+  border-radius: 2px;
+  background: var(--ouro);
+  opacity: 0;
+  animation: espalhar-confete var(--duracao-confetes) cubic-bezier(0.32, 0.72, 0, 1) both;
+}
+
+.confete:nth-child(2n) {
+  background: var(--azul);
+}
+
+.confete:nth-child(3n) {
+  background: rgb(var(--v-theme-success));
+}
+
+@keyframes espalhar-confete {
+  0% {
+    transform: scale(0.35);
   }
-  50% {
-    transform: scale(1.15);
+  18% {
+    opacity: 1;
+  }
+  100% {
+    transform: translate(var(--distancia-x), calc(-54px + var(--confete-i) * 9px))
+      rotate(calc(var(--confete-i) * 41deg));
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .confete {
+    animation: none;
   }
 }
 </style>
