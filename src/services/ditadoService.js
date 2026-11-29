@@ -61,6 +61,16 @@ export const ditadoService = {
     }
   },
 
+  async obterPainelProfessor() {
+    try {
+      const response = await api.get('/Professores/painel')
+      return response.data
+    } catch (erro) {
+      console.error('Erro ao carregar painel do professor:', erro.response?.data || erro)
+      throw erro
+    }
+  },
+
   async buscarPorId(id) {
     try {
       const response = await api.get(`/Ditados/${id}`)

@@ -83,6 +83,110 @@
       </v-col>
     </v-row>
 
+    <v-card class="mb-6 painel-geral" elevation="1">
+      <v-card-title class="pa-6 d-flex align-center border-b">
+        <v-icon class="mr-3" color="primary">mdi-chart-box-outline</v-icon>
+        <div>
+          <div class="text-h6 font-weight-bold">Painel do professor</div>
+          <div class="text-caption text-grey-darken-1">Últimos 90 dias · Todas as turmas autorizadas</div>
+        </div>
+      </v-card-title>
+
+      <v-card-text class="pa-6">
+        <div v-if="carregandoPainel" class="text-center py-8">
+          <v-progress-circular indeterminate color="primary" />
+          <p class="text-grey mt-3 mb-0">Carregando estatísticas...</p>
+        </div>
+        <v-alert v-else-if="erroPainel" type="error" variant="tonal" class="mb-0">
+          Não foi possível carregar o painel.
+          <v-btn variant="text" color="error" class="ml-2 text-none" @click="buscarPainelProfessor">Tentar novamente</v-btn>
+        </v-alert>
+        <div v-else-if="painel">
+          <v-row class="mb-2">
+            <v-col cols="6" md="3">
+              <div class="painel-metrica">
+                <span class="painel-metrica-valor">{{ painel.turmasAcompanhadas }}</span>
+                <span class="painel-metrica-label">Turmas acompanhadas</span>
+              </div>
+            </v-col>
+            <v-col cols="6" md="3">
+              <div class="painel-metrica">
+                <span class="painel-metrica-valor">{{ painel.alunosAcompanhados }}</span>
+                <span class="painel-metrica-label">Alunos acompanhados</span>
+              </div>
+            </v-col>
+            <v-col cols="6" md="3">
+              <div class="painel-metrica">
+                <span class="painel-metrica-valor">{{ formatarPercentual(painel.acertoMedio) }}</span>
+                <span class="painel-metrica-label">Acerto médio</span>
+                <span class="text-caption text-grey">{{ painel.respostasAvaliadas }} respostas avaliadas</span>
+              </div>
+            </v-col>
+            <v-col cols="6" md="3">
+              <div class="painel-metrica">
+                <span class="painel-metrica-valor">{{ painel.ditadosRealizados }}</span>
+                <span class="painel-metrica-label">Ditados realizados</span>
+              </div>
+            </v-col>
+          </v-row>
+
+          <div class="painel-secao mt-4">
+            <div class="d-flex align-center justify-space-between flex-wrap ga-2 mb-3">
+              <h3 class="text-subtitle-1 font-weight-bold mb-0">Evolução do acerto médio</h3>
+              <span class="text-caption text-grey-darken-1">Referência comparativa: {{ painel.referenciaComparativa }}</span>
+            </div>
+            <div v-if="painel.evolucao?.length" class="painel-evolucao" role="img" aria-label="Evolução observada do acerto médio">
+              <div v-for="ponto in painel.evolucao" :key="ponto.periodo" class="evolucao-ponto">
+                <div class="evolucao-barra-wrap">
+                  <div
+                    class="evolucao-barra"
+                    :style="{ height: `${Math.max(Number(ponto.acertoMedio) || 0, 4)}%` }"
+                    :title="`${formatarPercentual(ponto.acertoMedio)} · ${ponto.respostasAvaliadas} respostas`"
+                  />
+                </div>
+                <span class="text-caption">{{ formatarDataCurta(ponto.periodo) }}</span>
+              </div>
+            </div>
+            <div v-else class="painel-vazio py-5">Ainda não há respostas avaliadas neste período.</div>
+            <details v-if="painel.evolucao?.length" class="mt-3">
+              <summary class="text-caption text-primary">Consultar valores da evolução</summary>
+              <div class="tabela-scroll mt-2">
+                <table class="tabela-evolucao">
+                  <thead><tr><th>Período</th><th>Acerto médio</th><th>Respostas</th></tr></thead>
+                  <tbody>
+                    <tr v-for="ponto in painel.evolucao" :key="`tabela-${ponto.periodo}`">
+                      <td>{{ formatarDataCurta(ponto.periodo) }}</td>
+                      <td>{{ formatarPercentual(ponto.acertoMedio) }}</td>
+                      <td>{{ ponto.respostasAvaliadas }}</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </details>
+          </div>
+
+          <div class="painel-secao mt-6">
+            <h3 class="text-subtitle-1 font-weight-bold mb-3">Turmas acompanhadas</h3>
+            <div v-if="!painel.turmas.length" class="painel-vazio py-4">Nenhuma turma disponível para acompanhamento.</div>
+            <div v-else class="tabela-scroll">
+              <table class="tabela-turmas">
+                <thead><tr><th>Turma</th><th>Alunos</th><th>Ditados</th><th>Acerto médio</th><th></th></tr></thead>
+                <tbody>
+                  <tr v-for="turma in painel.turmas" :key="turma.turmaId">
+                    <td><strong>{{ turma.turmaNome }}</strong><span class="text-caption d-block">{{ turma.serie }}º ano</span></td>
+                    <td>{{ turma.alunosAcompanhados }}</td>
+                    <td>{{ turma.ditadosRealizados }}</td>
+                    <td>{{ formatarPercentual(turma.acertoMedio) }}</td>
+                    <td><v-btn size="small" variant="text" color="primary" class="text-none" @click="irParaTurma(turma)">Ver turma</v-btn></td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </v-card-text>
+    </v-card>
+
     <v-card v-if="temSolicitacoesPendentes" class="mb-6 elevation-1 border-error">
       <v-card-title class="bg-error text-white pa-4 d-flex align-center">
         <v-icon class="mr-2">mdi-bell-ring</v-icon>
@@ -280,6 +384,10 @@ const estatisticas = ref({
   ditados: 0,
 });
 
+const painel = ref(null);
+const carregandoPainel = ref(false);
+const erroPainel = ref(false);
+
 const ditados = ref([]);
 const solicitacoesPendentes = ref([]);
 const carregandoDitados = ref(false);
@@ -348,10 +456,24 @@ const turmasUnicas = computed(() => {
 });
 
 onMounted(() => {
+  buscarPainelProfessor();
   buscarEstatisticas();
   buscarDitadosAtribuidos();
   buscarSolicitacoesPendentes();
 });
+
+async function buscarPainelProfessor() {
+  carregandoPainel.value = true;
+  erroPainel.value = false;
+  try {
+    painel.value = await ditadoService.obterPainelProfessor();
+  } catch (erro) {
+    console.error("Erro ao carregar painel do professor:", erro);
+    erroPainel.value = true;
+  } finally {
+    carregandoPainel.value = false;
+  }
+}
 
 async function buscarEstatisticas() {
   carregandoEstatisticas.value = true;
@@ -431,6 +553,19 @@ function obterCorMedia(media) {
   return "error";
 }
 
+function formatarPercentual(valor) {
+  return valor === null || valor === undefined ? "—" : `${Number(valor).toLocaleString("pt-BR", { maximumFractionDigits: 2 })}%`;
+}
+
+function formatarDataCurta(data) {
+  if (!data) return "—";
+  return new Date(data).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" });
+}
+
+function irParaTurma(turma) {
+  router.push({ path: "/turmas", query: { turmaId: String(turma.turmaId) } });
+}
+
 function irParaCadastroTextos() {
   router.push("/cadastro-ditado");
 }
@@ -486,5 +621,81 @@ function mostrarSnackbar(mensagem, cor = "info") {
 
 .border-error {
   border: 2px solid #d32f2f;
+}
+
+.painel-metrica {
+  min-height: 92px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+}
+
+.painel-metrica-valor {
+  color: #29465e;
+  font-size: 1.75rem;
+  font-weight: 700;
+  line-height: 1.1;
+}
+
+.painel-metrica-label {
+  color: #455a64;
+  font-size: .9rem;
+}
+
+.painel-secao {
+  border-top: 1px solid #e3e8ec;
+  padding-top: 18px;
+}
+
+.painel-evolucao {
+  height: 170px;
+  display: flex;
+  align-items: end;
+  gap: clamp(12px, 4vw, 34px);
+  padding: 12px 8px 0;
+  border-bottom: 1px solid #cfd8dc;
+  overflow-x: auto;
+}
+
+.evolucao-ponto {
+  min-width: 48px;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: end;
+  align-items: center;
+  gap: 6px;
+}
+
+.evolucao-barra-wrap {
+  height: 125px;
+  width: 28px;
+  display: flex;
+  align-items: end;
+}
+
+.evolucao-barra {
+  width: 100%;
+  min-height: 5px;
+  border-radius: 6px 6px 0 0;
+  background: #2f7d9f;
+}
+
+.painel-vazio {
+  border: 1px dashed #b0bec5;
+  border-radius: 8px;
+  color: #607d8b;
+  text-align: center;
+}
+
+.tabela-scroll { overflow-x: auto; }
+.tabela-turmas, .tabela-evolucao { width: 100%; border-collapse: collapse; min-width: 560px; }
+.tabela-turmas th, .tabela-turmas td, .tabela-evolucao th, .tabela-evolucao td { padding: 10px 12px; text-align: left; border-bottom: 1px solid #eceff1; }
+.tabela-turmas th, .tabela-evolucao th { color: #455a64; font-size: .78rem; text-transform: uppercase; letter-spacing: .03em; }
+
+@media (max-width: 600px) {
+  .painel-geral :deep(.v-card-text) { padding: 16px !important; }
+  .painel-evolucao { gap: 16px; }
 }
 </style>
