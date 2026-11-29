@@ -37,6 +37,9 @@ async function run() {
       localStorage.setItem('usuario', JSON.stringify({ id: 1, nome: 'Professor de teste', tipo: 'Professor' }));
     });
     await abrirPainel(page, payload);
+    await page.getByRole('link', { name: 'Relatórios' }).click();
+    await expect(page).toHaveURL(/\/relatorios$/);
+    await expect(page.getByText('Painel do professor', { exact: true })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Turmas acompanhadas', exact: true })).toBeVisible();
     await expect(page.getByText('126', { exact: true })).toBeVisible();
     await expect(page.locator('.painel-metrica-valor').filter({ hasText: '78%' })).toBeVisible();
@@ -56,6 +59,8 @@ async function run() {
       localStorage.setItem('usuario', JSON.stringify({ id: 1, nome: 'Professor de teste', tipo: 'Professor' }));
     });
     await abrirPainel(mobile, payload);
+    await mobile.goto(`${baseUrl}/relatorios`);
+    await expect(mobile.getByText('Painel do professor', { exact: true })).toBeVisible();
     assert.ok(await mobile.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), 'sem overflow horizontal mobile');
 
     const vazio = { ...payload, turmasAcompanhadas: 0, alunosAcompanhados: 0, acertoMedio: null, respostasAvaliadas: 0, ditadosRealizados: 0, evolucao: [], turmas: [] };

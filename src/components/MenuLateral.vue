@@ -87,8 +87,8 @@
           prepend-icon="mdi-chart-line"
           title="Relatórios"
           value="relatorios"
+          to="/relatorios"
           class="menu-item mb-2 rounded-lg"
-          @click="funcionalidadeEmBreve"
         ></v-list-item>
       </template>
 

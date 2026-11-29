@@ -575,7 +575,7 @@ function irParaGerenciamentoTurmas() {
 }
 
 function irParaRelatorios() {
-  mostrarSnackbar("Funcionalidade em desenvolvimento", "info");
+  router.push("/relatorios");
 }
 
 function verDetalhesDitado(ditado) {
