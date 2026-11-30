@@ -52,18 +52,18 @@
 
             <section aria-labelledby="rel-categorias">
               <h2 id="rel-categorias">Erros por categoria</h2>
-              <template v-if="erros.length">
+              <template v-if="categorias.length">
                 <p class="contexto">Ocorrências registradas</p>
                 <p class="legenda">Todas as turmas · {{ numero(painel.respostasAvaliadas) }} respostas</p>
                 <div class="rolagem barras-rolagem" tabindex="0" role="region" aria-label="Gráfico de categorias">
                   <div class="categorias" aria-hidden="true">
-                    <div v-for="erro in erros" :key="erro.nome" class="categoria">
+                    <div v-for="categoria in categorias" :key="categoria.codigo" class="categoria">
                       <div class="fundo-barra">
-                        <div class="barra" :style="{ height: (erro.ocorrencias / (maiorErro * 1.2) * 100) + '%' }">
-                          <span>{{ numero(erro.ocorrencias) }}</span>
+                        <div class="barra" :style="{ height: (categoria.ocorrencias / (maiorCategoria * 1.2) * 100) + '%' }">
+                          <span>{{ numero(categoria.ocorrencias) }}</span>
                         </div>
                       </div>
-                      <small>{{ erro.nome }}</small>
+                      <small>{{ categoria.nome }}</small>
                     </div>
                   </div>
                 </div>
@@ -73,16 +73,16 @@
                     <table>
                       <thead><tr><th>Tipo cadastrado</th><th class="num">Todas as turmas</th></tr></thead>
                       <tbody>
-                        <tr v-for="erro in erros" :key="erro.nome">
-                          <td>{{ erro.nome }}</td>
-                          <td class="num">{{ numero(erro.ocorrencias) }} de {{ numero(erro.respostasAvaliadas) }}</td>
+                        <tr v-for="categoria in categorias" :key="categoria.codigo">
+                          <td>{{ categoria.nome }}</td>
+                          <td class="num">{{ numero(categoria.ocorrencias) }} de {{ numero(categoria.respostasAvaliadas) }}</td>
                         </tr>
                       </tbody>
                     </table>
                   </div>
                 </details>
               </template>
-              <p v-else class="contexto">{{ painel.respostasAvaliadas ? 'Nenhum erro por categoria registrado no recorte.' : 'Nenhuma resposta avaliada no recorte.' }}</p>
+              <p v-else class="contexto">{{ painel.respostasAvaliadas ? 'Nenhuma categoria pedagógica registrada no recorte.' : 'Nenhuma resposta avaliada no recorte.' }}</p>
             </section>
           </div>
 
@@ -185,7 +185,9 @@ const falha = ref(false)
 const alunos = ref([])
 const palavras = ref([])
 const erros = computed(() => painel.value?.erros ?? [])
+const categorias = computed(() => painel.value?.categorias ?? [])
 const maiorErro = computed(() => Math.max(1, ...erros.value.map(erro => erro.ocorrencias)))
+const maiorCategoria = computed(() => Math.max(1, ...categorias.value.map(categoria => categoria.ocorrencias)))
 const paginas = reactive({
   alunos: { atual: 1, mais: false, carregando: false, erro: false },
   palavras: { atual: 1, mais: false, carregando: false, erro: false },

@@ -705,7 +705,15 @@ async function abrirDitadosTurma(turma) {
   carregandoDitados.value = true
   dialogDitados.value = true
   try {
-    ditadosDaTurma.value = await turmaService.listarDitados(turma.id)
+    const atribuicoes = await ditadoService.listarMeusDitadosAtribuidos()
+    ditadosDaTurma.value = atribuicoes
+      .filter(ditado => Number(ditado.turmaId) === Number(turma.id))
+      .map(ditado => ({
+        id: ditado.ditadoId,
+        titulo: ditado.ditadoTitulo,
+        descricao: ditado.ditadoDescricao,
+        dataLimite: ditado.dataLimite
+      }))
   } catch {
     erroDitados.value = true
   } finally {

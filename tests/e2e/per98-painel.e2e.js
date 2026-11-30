@@ -60,6 +60,7 @@ async function run() {
     alunos: [{ turmaId: 10, alunoId: 1, nome: 'Ana', turmaNome: '5º Ano A', acertoMedio: 78, ultimoDitado: '2026-11-24T12:00:00Z' }],
     temMaisAlunos: true,
     erros: [{ nome: 'Uso de s e ss', ocorrencias: 12, respostasAvaliadas: 986 }],
+    categorias: [{ codigo: 'ORTOGRAFIA', nome: 'Ortografia', familia: 'Convencional', ocorrencias: 12, respostasAvaliadas: 986 }],
     palavras: [{ palavra: 'necessário', erros: 6, avaliacoes: 24, percentualErros: 25 }]
   };
   try {
@@ -96,6 +97,7 @@ async function run() {
     await expect(page.getByText('986 respostas avaliadas', { exact: true })).toBeVisible();
     await expect(page.getByText('48', { exact: true })).toBeVisible();
     await expect(page.getByText('Evolução do acerto médio', { exact: true })).toBeVisible();
+    await expect(page.getByText('Ortografia', { exact: true }).first()).toBeVisible();
     const secoes = await page.locator('.layout-relatorio h2').allTextContents();
     assert.deepEqual(secoes, [
       'Evolução do acerto médio', 'Erros por categoria', 'Alunos acompanhados',
@@ -153,7 +155,7 @@ async function run() {
     await expect(mobile.getByRole('heading', { name: 'Alunos acompanhados' })).toBeVisible();
     assert.ok(await mobile.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), 'sem overflow horizontal mobile');
 
-    const vazio = { ...payload, turmasAcompanhadas: 0, alunosAcompanhados: 0, acertoMedio: null, respostasAvaliadas: 0, ditadosRealizados: 0, evolucao: [], alunos: [], erros: [], palavras: [], temMaisAlunos: false };
+    const vazio = { ...payload, turmasAcompanhadas: 0, alunosAcompanhados: 0, acertoMedio: null, respostasAvaliadas: 0, ditadosRealizados: 0, evolucao: [], alunos: [], erros: [], categorias: [], palavras: [], temMaisAlunos: false };
     const empty = await browser.newPage({ viewport: { width: 1280, height: 900 }, serviceWorkers: 'block' });
     await empty.addInitScript(() => {
       localStorage.setItem('token', 'sessao-sintetica');
