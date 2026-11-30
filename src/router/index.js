@@ -38,7 +38,7 @@ const routes = [
       },
       {
         path: '/professor',
-        name: 'InicioProfessor',
+        name: 'PainelProfessor',
         component: () => import('@/views/InicioProfessor.vue'),
         meta: { requerTipo: 'Professor' }
       },

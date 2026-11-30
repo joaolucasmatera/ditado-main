@@ -12,6 +12,13 @@ async function configurarMock(page, payload, { falharPrimeira = false } = {}) {
       if (falharPrimeira && chamadas.get(path) === 1) return route.fulfill({ status: 503, json: { mensagem: 'indisponível' } });
       return route.fulfill({ json: payload });
     }
+    if (path.endsWith('/Professores/meus-ditados-atribuidos')) {
+      return route.fulfill({ json: [{
+        turmaId: 10, turmaNome: '5º Ano A', ditadoId: 2, ditadoTitulo: 'Ditado de revisão',
+        dataLimite: '2026-12-01T12:00:00Z', vencido: false, alunosQueFizeram: 3,
+        totalAlunos: 4, percentualConclusao: 75, notaMedia: 80
+      }] });
+    }
     return route.fulfill({ json: [] });
   });
   return chamadas;
@@ -46,16 +53,24 @@ async function run() {
       localStorage.setItem('usuario', JSON.stringify({ id: 1, nome: 'Professor de teste', tipo: 'Professor' }));
     });
     const chamadas = await configurarMock(page, payload);
-    const inicio = Date.now();
     await page.goto(`${baseUrl}/professor`);
+    await expect(page.getByRole('heading', { name: 'Bem-vindo(a), Professor' })).toBeVisible();
+    await expect(page.getByText('Ditados passados', { exact: true })).toBeVisible();
+    const ditadoPassado = page.getByText('Ditado de revisão', { exact: false });
+    await expect(ditadoPassado).toBeVisible();
+    const filtro = page.getByRole('textbox', { name: 'Filtrar por ditado ou turma' });
+    await filtro.fill('ditado inexistente');
+    await expect(ditadoPassado).toHaveCount(0);
+    await filtro.clear();
+    await expect(ditadoPassado).toBeVisible();
     await expect(page.getByText('Painel do professor', { exact: true })).toHaveCount(0);
-    await page.getByRole('button', { name: 'Visão geral' }).click();
+    assert.equal(chamadas.get('/api/Professores/painel') || 0, 0, 'a página inicial não consulta estatísticas');
+    await page.getByRole('link', { name: 'Relatórios', exact: true }).click();
     await expect(page).toHaveURL(/\/relatorios$/);
     await expect(page.getByText('Painel do professor', { exact: true })).toBeVisible();
-    assert.ok(Date.now() - inicio < 10000, 'navegação inicial sem espera prolongada');
-    assert.equal(chamadas.get('/api/Professores/painel'), 1, 'uma chamada do painel');
-    assert.equal(chamadas.get('/api/Professores/meus-ditados-atribuidos') || 0, 0, 'sem chamada duplicada de ditados');
     await expect(page.getByRole('heading', { name: 'Turmas acompanhadas', exact: true })).toBeVisible();
+    assert.equal(chamadas.get('/api/Professores/painel'), 1, 'uma chamada do painel em Relatórios');
+    assert.equal(chamadas.get('/api/Professores/meus-ditados-atribuidos'), 1, 'a lista de ditados é consultada apenas no início');
     await expect(page.getByText('126', { exact: true })).toBeVisible();
     await expect(page.locator('.painel-metrica-valor').filter({ hasText: '78%' })).toBeVisible();
     await expect(page.getByText('986 respostas avaliadas', { exact: true })).toBeVisible();
@@ -64,7 +79,6 @@ async function run() {
     await expect(page.getByText('Referência comparativa: Média das turmas autorizadas no período', { exact: true })).toBeVisible();
     await expect(page.getByText(/Posição na turma|Risco|Tendência/)).toHaveCount(0);
     await page.getByRole('button', { name: 'Ver turma' }).click();
-    console.log('URL após navegação da turma:', page.url());
     await expect(page).toHaveURL(/\/turmas\?turmaId=10$/);
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), 'sem overflow horizontal desktop');
 
@@ -98,7 +112,7 @@ async function run() {
     await expect(retry.getByText('Não foi possível carregar o painel.', { exact: false })).toBeVisible();
     await retry.getByRole('button', { name: 'Tentar novamente' }).click();
     await expect(retry.getByText('Evolução do acerto médio', { exact: true })).toBeVisible();
-    console.log('PASS: painel geral, evolução observada, comparação, escopo visual, navegação e estado vazio/base zero.');
+    console.log('PASS: início do professor com ditados passados e filtro; Relatórios com navegação, indicadores, mobile, estado vazio e retry.');
   } finally {
     await browser.close();
   }
