@@ -111,6 +111,19 @@
                 />
               </template>
             </v-tooltip>
+            <v-tooltip text="Ver ditados atribuídos" location="top">
+              <template v-slot:activator="{ props }">
+                <v-btn
+                  v-bind="props"
+                  icon="mdi-file-document-multiple"
+                  aria-label="Ver ditados atribuídos"
+                  size="small"
+                  variant="text"
+                  color="primary"
+                  @click="abrirDitadosTurma(item)"
+                />
+              </template>
+            </v-tooltip>
             <v-tooltip text="Editar turma" location="top">
               <template v-slot:activator="{ props }">
                 <v-btn
@@ -320,6 +333,37 @@
       </v-card>
     </v-dialog>
 
+    <!-- Dialog Ditados atribuídos -->
+    <v-dialog v-model="dialogDitados" max-width="600" @keydown.esc="dialogDitados = false">
+      <v-card>
+        <v-card-title class="bg-primary text-white pa-4 d-flex align-center justify-space-between">
+          <div class="d-flex align-center">
+            <v-icon class="mr-2">mdi-file-document-multiple</v-icon>
+            Ditados — {{ turmaDitadosSelecionada?.nome }}
+          </div>
+          <v-btn icon="mdi-close" variant="text" color="white" @click="dialogDitados = false" />
+        </v-card-title>
+        <v-card-text class="pa-4">
+          <v-progress-linear v-if="carregandoDitados" indeterminate color="primary" class="mb-4" />
+          <v-alert v-else-if="erroDitados" type="error" variant="tonal" class="mb-0">
+            Não foi possível carregar os ditados desta turma.
+          </v-alert>
+          <v-list v-else-if="ditadosDaTurma.length" lines="two" border rounded>
+            <v-list-item
+              v-for="ditado in ditadosDaTurma"
+              :key="ditado.id || ditado.ditadoId"
+              :title="ditado.titulo || ditado.ditadoTitulo"
+              :subtitle="ditado.dataLimite ? `Prazo: ${formatarData(ditado.dataLimite)}` : 'Sem prazo definido'"
+              @click="abrirResultadosDitado(turmaDitadosSelecionada, ditado)"
+            >
+              <template #prepend><v-icon color="primary">mdi-arrow-right-circle</v-icon></template>
+            </v-list-item>
+          </v-list>
+          <p v-else class="text-body-2 text-grey-darken-1 mb-0">Nenhum ditado atribuído a esta turma.</p>
+        </v-card-text>
+      </v-card>
+    </v-dialog>
+
     <!-- Dialog Adicionar Alunos à Turma -->
     <v-dialog v-model="dialogAdicionarAlunos" max-width="600" persistent @keydown.esc="fecharDialogAdicionarAlunos">
       <v-card>
@@ -464,6 +508,7 @@ const formDados = ref({
 
 const dialogFormulario = ref(false)
 const dialogVisualizar = ref(false)
+const dialogDitados = ref(false)
 const dialogDelete = ref(false)
 const dialogRemoverMembro = ref(false)
 const editando = ref(false)
@@ -473,6 +518,10 @@ const turmaSelecionada = ref(null)
 const membroSelecionado = ref(null)
 const membros = ref([])
 const ditadosTurma = ref([])
+const ditadosDaTurma = ref([])
+const turmaDitadosSelecionada = ref(null)
+const carregandoDitados = ref(false)
+const erroDitados = ref(false)
 const solicitacoesPendentes = ref([])
 const alunosDisponiveis = ref([])
 const alunosSelecionados = ref([])
@@ -647,6 +696,27 @@ async function visualizarTurma(turma) {
   turmaSelecionada.value = turma
   dialogVisualizar.value = true
   await carregarDetalhesTurma(turma.id)
+}
+
+async function abrirDitadosTurma(turma) {
+  turmaDitadosSelecionada.value = turma
+  ditadosDaTurma.value = []
+  erroDitados.value = false
+  carregandoDitados.value = true
+  dialogDitados.value = true
+  try {
+    ditadosDaTurma.value = await turmaService.listarDitados(turma.id)
+  } catch {
+    erroDitados.value = true
+  } finally {
+    carregandoDitados.value = false
+  }
+}
+
+function abrirResultadosDitado(turma, ditado) {
+  const ditadoId = ditado.id ?? ditado.ditadoId
+  if (!turma?.id || !ditadoId) return
+  router.push({ name: 'ResultadosDitadoProfessor', params: { turmaId: turma.id, ditadoId } })
 }
 
 async function carregarDetalhesTurma(turmaId) {

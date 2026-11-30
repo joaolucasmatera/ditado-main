@@ -25,31 +25,6 @@
         <div><dt>Ditados realizados</dt><dd>{{ numero(painel.ditadosRealizados) }}</dd></div>
       </dl>
 
-      <section aria-labelledby="rel-ditados" class="secao-ditados">
-        <div class="secao-cabecalho">
-          <div>
-            <h2 id="rel-ditados">Ditados por turma</h2>
-            <p class="contexto">Escolha uma turma para consultar os ditados atribuídos.</p>
-          </div>
-          <button type="button" class="mais" :aria-expanded="mostrarTurmas" @click="mostrarTurmas = !mostrarTurmas">
-            {{ mostrarTurmas ? 'Ocultar turmas' : 'Ver ditados por turma' }}
-          </button>
-        </div>
-        <div v-if="mostrarTurmas" class="turmas-relatorios">
-          <p v-if="!turmasDitados.length" class="contexto">Nenhum ditado atribuído às suas turmas.</p>
-          <div v-for="turma in turmasDitados" :key="turma.turmaId" class="turma-relatorio">
-            <button type="button" class="turma-opcao" :aria-expanded="turmaAberta === turma.turmaId" @click="turmaAberta = turmaAberta === turma.turmaId ? null : turma.turmaId">
-              <span>{{ turma.turmaNome }}</span><span class="contexto">{{ turma.ditados.length }} {{ turma.ditados.length === 1 ? 'ditado' : 'ditados' }}</span>
-            </button>
-            <div v-if="turmaAberta === turma.turmaId" class="ditados-card">
-              <button v-for="ditado in turma.ditados" :key="ditado.ditadoId" type="button" class="ditado-opcao" @click="abrirResultados(turma, ditado)">
-                <span>{{ ditado.ditadoTitulo }}</span><small>Prazo: {{ data(ditado.dataLimite) }}</small>
-              </button>
-            </div>
-          </div>
-        </div>
-      </section>
-
       <div class="layout-relatorio">
         <div class="coluna">
           <div class="graficos">
@@ -190,7 +165,6 @@
 
 <script setup>
 import { computed, nextTick, onMounted, onUnmounted, reactive, ref } from 'vue'
-import { useRouter } from 'vue-router'
 import GraficoEvolucaoRelatorios from '@/components/GraficoEvolucaoRelatorios.vue'
 import { ditadoService } from '@/services/ditadoService'
 
@@ -200,26 +174,16 @@ const numero = valor => formatador.format(valor)
 const percentual = valor => valor == null ? '—' : numero(valor) + '%'
 const data = valor => valor ? formatoData.format(new Date(valor)) : '—'
 const coresErros = ['#185781', '#8d4b29', '#127873', '#71538c', '#456a35', '#80516c']
-const imprimir = () => window.print()
+const imprimir = () => {
+  document.querySelectorAll('.relatorios details').forEach(detalhe => { detalhe.open = true })
+  window.print()
+}
 
 const painel = ref(null)
-const router = useRouter()
 const carregando = ref(true)
 const falha = ref(false)
 const alunos = ref([])
 const palavras = ref([])
-const ditadosAtribuidos = ref([])
-const mostrarTurmas = ref(false)
-const turmaAberta = ref(null)
-const turmasDitados = computed(() => {
-  const mapa = new Map()
-  for (const ditado of ditadosAtribuidos.value ?? []) {
-    const turmaId = ditado.turmaId
-    if (!mapa.has(turmaId)) mapa.set(turmaId, { turmaId, turmaNome: ditado.turmaNome || `Turma ${turmaId}`, ditados: [] })
-    mapa.get(turmaId).ditados.push(ditado)
-  }
-  return [...mapa.values()]
-})
 const erros = computed(() => painel.value?.erros ?? [])
 const maiorErro = computed(() => Math.max(1, ...erros.value.map(erro => erro.ocorrencias)))
 const paginas = reactive({
@@ -231,7 +195,7 @@ async function carregar() {
   carregando.value = true
   falha.value = false
   try {
-    const dados = await ditadoService.obterPainelProfessor()
+  const dados = await ditadoService.obterPainelProfessor()
     painel.value = dados
     feedback.value = dados.feedback?.texto ?? ''
     feedbackModelo.value = dados.feedback?.modelo ?? ''
@@ -292,22 +256,9 @@ async function gerarFeedback() {
   }
 }
 
-async function carregarDitadosAtribuidos() {
-  try {
-    ditadosAtribuidos.value = await ditadoService.listarMeusDitadosAtribuidos()
-  } catch {
-    ditadosAtribuidos.value = []
-  }
-}
-
-function abrirResultados(turma, ditado) {
-  router.push({ name: 'ResultadosDitadoProfessor', params: { turmaId: turma.turmaId, ditadoId: ditado.ditadoId } })
-}
-
 onMounted(() => {
   document.body.classList.add('pagina-relatorios')
   carregar()
-  carregarDitadosAtribuidos()
 })
 onUnmounted(() => document.body.classList.remove('pagina-relatorios'))
 </script>
@@ -340,15 +291,6 @@ summary { cursor: pointer; padding-block: 4px; }
 .layout-relatorio { display: grid; grid-template-columns: minmax(0, 2fr) minmax(300px, 1fr); gap: 24px; align-items: start; }
 .coluna, .graficos { display: grid; gap: 24px; min-width: 0; }
 section { min-width: 0; background: var(--superficie); border: 1px solid var(--borda); border-radius: 6px; padding: 20px; }
-.secao-ditados { margin-bottom: 24px; }
-.secao-cabecalho { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
-.turmas-relatorios { display: grid; gap: 8px; margin-top: 16px; }
-.turma-relatorio { border: 1px solid var(--borda); border-radius: 4px; overflow: hidden; }
-.turma-opcao, .ditado-opcao { display: flex; align-items: center; justify-content: space-between; width: 100%; text-align: left; border: 0; border-radius: 0; }
-.turma-opcao { font-weight: 600; }
-.ditados-card { display: grid; gap: 4px; padding: 8px; background: #f4f8fb; border-top: 1px solid var(--borda); }
-.ditado-opcao { background: var(--superficie); }
-.ditado-opcao small { margin-left: 12px; white-space: nowrap; }
 .feedback-modelo { margin-top: 12px; color: var(--secundario); font-size: .875rem; }
 .rolagem { overflow: auto; }
 .tabela-alunos { max-height: 440px; }
@@ -384,10 +326,6 @@ article { white-space: pre-wrap; overflow-wrap: anywhere; margin-top: 12px; }
   .cabecalho { align-items: start; }
   h1 { font-size: 1.85rem; }
   section { padding: 12px; }
-  .secao-cabecalho { align-items: start; flex-direction: column; }
-  .secao-cabecalho .mais { margin-top: 8px; }
-  .turma-opcao, .ditado-opcao { gap: 8px; align-items: flex-start; }
-  .ditado-opcao small { white-space: normal; text-align: right; }
   .metricas { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media print {

@@ -32,6 +32,7 @@ async function configurarMock(page, payload, { falharPrimeira = false } = {}) {
     }
     const turma = { id: 10, nome: '5º Ano A', serie: 5, totalAlunos: 4, alunos: [] };
     if (path.endsWith('/Turmas/10')) return route.fulfill({ json: turma });
+    if (path.endsWith('/Turmas/10/ditados')) return route.fulfill({ json: [{ id: 2, titulo: 'Ditado de revisão', dataLimite: '2026-12-01T12:00:00Z' }] });
     if (path.endsWith('/Turmas')) return route.fulfill({ json: [turma] });
     return route.fulfill({ json: [] });
   });
@@ -86,9 +87,10 @@ async function run() {
     await page.getByRole('link', { name: 'Relatórios', exact: true }).click();
     await expect(page).toHaveURL(/\/relatorios$/);
     await expect(page.getByRole('heading', { name: 'Relatórios', exact: true })).toBeVisible();
+    await expect(page.getByText('Ditados por turma', { exact: true })).toHaveCount(0);
     await expect(page.getByText('Turmas acompanhadas', { exact: true })).toBeVisible();
     assert.equal(chamadas.get('/api/Professores/painel'), 1, 'uma chamada do painel em Relatórios');
-    assert.equal(chamadas.get('/api/Professores/meus-ditados-atribuidos'), 2, 'a lista de ditados é consultada uma vez por tela');
+    assert.equal(chamadas.get('/api/Professores/meus-ditados-atribuidos'), 1, 'Relatórios não consulta ditados por turma');
     await expect(page.getByText('126', { exact: true })).toBeVisible();
     await expect(page.locator('.metricas').getByText('78%', { exact: true })).toBeVisible();
     await expect(page.getByText('986 respostas avaliadas', { exact: true })).toBeVisible();
@@ -122,6 +124,7 @@ async function run() {
     await page.evaluate(() => { window.print = () => { window.imprimiu = true; }; });
     await page.getByRole('button', { name: 'Exportar PDF' }).click();
     assert.ok(await page.evaluate(() => window.imprimiu));
+    assert.equal(await page.locator('.relatorios details').evaluateAll(items => items.every(item => item.open)), true, 'detalhes expandidos para impressão');
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), 'sem overflow horizontal desktop');
     await page.getByRole('link', { name: '5º Ano A' }).first().click();
     await expect(page).toHaveURL(/\/turmas\?turmaId=10$/);
@@ -133,11 +136,11 @@ async function run() {
       localStorage.setItem('usuario', JSON.stringify({ id: 1, nome: 'Professor de teste', tipo: 'Professor' }));
     });
     await configurarMock(drill, payload);
-    await drill.goto(`${baseUrl}/relatorios`);
-    await drill.getByRole('button', { name: 'Ver ditados por turma' }).click();
-    await drill.getByRole('button', { name: /5º Ano A/ }).click();
-    await expect(drill.getByRole('button', { name: /Ditado de revisão/ })).toBeVisible();
-    await drill.getByRole('button', { name: /Ditado de revisão/ }).click();
+    await drill.goto(`${baseUrl}/turmas`);
+    await expect(drill.getByRole('heading', { name: 'Turmas' })).toBeVisible();
+    await drill.getByRole('button', { name: 'Ver ditados atribuídos' }).click();
+    await expect(drill.getByText('Ditados — 5º Ano A', { exact: true })).toBeVisible();
+    await drill.getByText('Ditado de revisão', { exact: true }).click();
     await expect(drill).toHaveURL(/\/turmas\/10\/ditados\/2\/resultados$/);
     await drill.close();
 
