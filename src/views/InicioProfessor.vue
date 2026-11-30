@@ -12,7 +12,7 @@
     </v-card>
 
     <v-row class="mb-6">
-      <v-col cols="12" md="4">
+      <v-col cols="12" md="6">
         <v-card elevation="1" class="h-100 action-card" hover @click="irParaCadastroTextos">
           <v-card-text class="pa-6 text-center">
             <v-icon size="64" color="primary" class="mb-4">mdi-file-document-plus</v-icon>
@@ -27,7 +27,7 @@
         </v-card>
       </v-col>
 
-      <v-col cols="12" md="4">
+      <v-col cols="12" md="6">
         <v-card
           elevation="1"
           class="h-100 action-card"
@@ -62,25 +62,6 @@
         </v-card>
       </v-col>
 
-      <v-col cols="12" md="4">
-        <v-card elevation="1" class="h-100 action-card" hover @click="irParaRelatorios">
-          <v-card-text class="pa-6 text-center">
-            <v-icon size="64" color="info" class="mb-4">mdi-chart-line</v-icon>
-            <h3 class="text-h6 font-weight-bold mb-2">Relatórios</h3>
-            <p class="text-body-2 text-grey-darken-1">
-              Acompanhe evolução por aluno, turma e habilidade.
-            </p>
-            <v-btn
-              color="info"
-              variant="flat"
-              prepend-icon="mdi-chart-box"
-              class="mt-4 text-none"
-            >
-              Visão geral
-            </v-btn>
-          </v-card-text>
-        </v-card>
-      </v-col>
     </v-row>
 
     <v-card v-if="temSolicitacoesPendentes" class="mb-6 elevation-1 border-error">
@@ -406,10 +387,6 @@ function irParaCadastroTextos() {
 
 function irParaGerenciamentoTurmas() {
   router.push("/turmas");
-}
-
-function irParaRelatorios() {
-  mostrarSnackbar("Funcionalidade em desenvolvimento", "info");
 }
 
 function verDetalhesDitado(ditado) {
