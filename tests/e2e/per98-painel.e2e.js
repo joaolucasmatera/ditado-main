@@ -13,7 +13,7 @@ async function configurarMock(page, payload, { falharPrimeira = false } = {}) {
     chamadas.set(path, (chamadas.get(path) || 0) + 1);
     if (path.endsWith('/Professores/painel/feedback')) {
       assert.equal(route.request().method(), 'POST');
-      feedbackSalvo = { texto: 'Revise os exemplos da regra em duas frases curtas.', criadoEm: '2026-11-24T13:00:00Z' };
+      feedbackSalvo = { texto: 'Revise os exemplos da regra em duas frases curtas.', criadoEm: '2026-11-24T13:00:00Z', provedor: 'Free-LLM Router', modelo: 'command-a-plus-05-2026' };
       return route.fulfill({ json: feedbackSalvo });
     }
     if (path.endsWith('/Professores/painel')) {
@@ -80,7 +80,7 @@ async function run() {
     await expect(ditadoPassado).toHaveCount(0);
     await filtro.clear();
     await expect(ditadoPassado).toBeVisible();
-    await expect(page.getByRole('heading', { name: 'Relatórios', exact: true })).toHaveCount(1);
+    await expect(page.getByRole('heading', { name: 'Relatórios', exact: true })).toHaveCount(0);
     await expect(page.getByRole('heading', { name: 'Evolução do acerto médio' })).toHaveCount(0);
     assert.equal(chamadas.get('/api/Professores/painel') || 0, 0, 'a página inicial não consulta estatísticas');
     await page.getByRole('link', { name: 'Relatórios', exact: true }).click();
@@ -88,7 +88,7 @@ async function run() {
     await expect(page.getByRole('heading', { name: 'Relatórios', exact: true })).toBeVisible();
     await expect(page.getByText('Turmas acompanhadas', { exact: true })).toBeVisible();
     assert.equal(chamadas.get('/api/Professores/painel'), 1, 'uma chamada do painel em Relatórios');
-    assert.equal(chamadas.get('/api/Professores/meus-ditados-atribuidos'), 1, 'a lista de ditados é consultada apenas no início');
+    assert.equal(chamadas.get('/api/Professores/meus-ditados-atribuidos'), 2, 'a lista de ditados é consultada uma vez por tela');
     await expect(page.getByText('126', { exact: true })).toBeVisible();
     await expect(page.locator('.metricas').getByText('78%', { exact: true })).toBeVisible();
     await expect(page.getByText('986 respostas avaliadas', { exact: true })).toBeVisible();
@@ -114,8 +114,10 @@ async function run() {
     assert.equal(chamadas.get('/api/Professores/painel/feedback') || 0, 0);
     await page.getByRole('button', { name: 'Gerar feedback' }).click();
     await expect(page.getByText('Revise os exemplos da regra em duas frases curtas.')).toBeFocused();
+    await expect(page.getByText('Feedback gerado utilizando modelo de IA command-a-plus-05-2026.')).toBeVisible();
     await page.reload();
     await expect(page.getByText('Revise os exemplos da regra em duas frases curtas.')).toBeVisible();
+    await expect(page.getByText('Feedback gerado utilizando modelo de IA command-a-plus-05-2026.')).toBeVisible();
     assert.equal(chamadas.get('/api/Professores/painel/feedback'), 1, 'reabrir o painel não gera outro feedback');
     await page.evaluate(() => { window.print = () => { window.imprimiu = true; }; });
     await page.getByRole('button', { name: 'Exportar PDF' }).click();
@@ -124,6 +126,20 @@ async function run() {
     await page.getByRole('link', { name: '5º Ano A' }).first().click();
     await expect(page).toHaveURL(/\/turmas\?turmaId=10$/);
     await expect(page.getByRole('dialog').getByText('5º Ano A', { exact: true })).toBeVisible();
+
+    const drill = await browser.newPage({ viewport: { width: 1280, height: 900 }, serviceWorkers: 'block' });
+    await drill.addInitScript(() => {
+      localStorage.setItem('token', 'sessao-sintetica');
+      localStorage.setItem('usuario', JSON.stringify({ id: 1, nome: 'Professor de teste', tipo: 'Professor' }));
+    });
+    await configurarMock(drill, payload);
+    await drill.goto(`${baseUrl}/relatorios`);
+    await drill.getByRole('button', { name: 'Ver ditados por turma' }).click();
+    await drill.getByRole('button', { name: /5º Ano A/ }).click();
+    await expect(drill.getByRole('button', { name: /Ditado de revisão/ })).toBeVisible();
+    await drill.getByRole('button', { name: /Ditado de revisão/ }).click();
+    await expect(drill).toHaveURL(/\/turmas\/10\/ditados\/2\/resultados$/);
+    await drill.close();
 
     const mobile = await browser.newPage({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block' });
     await mobile.addInitScript(() => {
