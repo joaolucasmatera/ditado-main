@@ -434,7 +434,7 @@
 
 <script setup>
 import { ref, computed, onMounted } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { turmaService } from '@/services/turmaService'
 import { ditadoService } from '@/services/ditadoService'
@@ -442,6 +442,7 @@ import { usuarioService } from '@/services/usuarioService'
 import CamposObrigatoriosTurma from '@/components/CamposObrigatoriosTurma.vue'
 
 const router = useRouter()
+const route = useRoute()
 const authStore = useAuthStore()
 
 const turmas = ref([])
@@ -498,7 +499,10 @@ const headers = [
 
 onMounted(async () => {
   await Promise.all([
-    carregarTurmas(),
+    carregarTurmas().then(() => {
+      const turma = turmas.value.find(item => String(item.id) === route.query.turmaId)
+      if (turma) return visualizarTurma(turma)
+    }),
     carregarTodosAlunos(),
     carregarContextosEscolares()
   ])

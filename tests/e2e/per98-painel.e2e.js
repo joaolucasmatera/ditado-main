@@ -1,4 +1,5 @@
 const assert = require('node:assert/strict');
+const { pathToFileURL } = require('node:url');
 const { chromium, expect } = require('playwright/test');
 
 const baseUrl = process.env.E2E_BASE_URL;
@@ -6,10 +7,18 @@ const baseUrl = process.env.E2E_BASE_URL;
 async function configurarMock(page, payload, { falharPrimeira = false } = {}) {
   const chamadas = new Map();
   await page.route('**/api/**', route => {
-    const path = new URL(route.request().url()).pathname;
+    const url = new URL(route.request().url());
+    const path = url.pathname;
     chamadas.set(path, (chamadas.get(path) || 0) + 1);
+    if (path.endsWith('/Professores/painel/feedback')) {
+      assert.equal(route.request().method(), 'POST');
+      return route.fulfill({ json: { texto: 'Revise os exemplos da regra em duas frases curtas.' } });
+    }
     if (path.endsWith('/Professores/painel')) {
       if (falharPrimeira && chamadas.get(path) === 1) return route.fulfill({ status: 503, json: { mensagem: 'indisponível' } });
+      if (url.searchParams.get('paginaAlunos') === '2') return route.fulfill({ json: {
+        ...payload, alunos: [{ ...payload.alunos[0], alunoId: 2, nome: 'Bruno' }], temMaisAlunos: false
+      } });
       return route.fulfill({ json: payload });
     }
     if (path.endsWith('/Professores/meus-ditados-atribuidos')) {
@@ -19,6 +28,9 @@ async function configurarMock(page, payload, { falharPrimeira = false } = {}) {
         totalAlunos: 4, percentualConclusao: 75, notaMedia: 80
       }] });
     }
+    const turma = { id: 10, nome: '5º Ano A', serie: 5, totalAlunos: 4, alunos: [] };
+    if (path.endsWith('/Turmas/10')) return route.fulfill({ json: turma });
+    if (path.endsWith('/Turmas')) return route.fulfill({ json: [turma] });
     return route.fulfill({ json: [] });
   });
   return chamadas;
@@ -27,7 +39,7 @@ async function configurarMock(page, payload, { falharPrimeira = false } = {}) {
 async function abrirPainel(page, payload) {
   await configurarMock(page, payload);
   await page.goto(`${baseUrl}/relatorios`);
-  await expect(page.getByText('Painel do professor')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Relatórios', exact: true })).toBeVisible();
 }
 
 async function run() {
@@ -42,10 +54,13 @@ async function run() {
       { periodo: '2026-09-01T00:00:00Z', acertoMedio: 70, respostasAvaliadas: 300 },
       { periodo: '2026-10-01T00:00:00Z', acertoMedio: 78, respostasAvaliadas: 686 }
     ],
-    turmas: [{ turmaId: 10, turmaNome: '5º Ano A', serie: 5, alunosAcompanhados: 20, ditadosRealizados: 8, respostasAvaliadas: 100, acertoMedio: 78 }]
+    alunos: [{ turmaId: 10, alunoId: 1, nome: 'Ana', turmaNome: '5º Ano A', acertoMedio: 78, ultimoDitado: '2026-11-24T12:00:00Z' }],
+    temMaisAlunos: true,
+    erros: [{ nome: 'Uso de s e ss', ocorrencias: 12, respostasAvaliadas: 986 }],
+    palavras: [{ palavra: 'necessário', erros: 6, avaliacoes: 24, percentualErros: 25 }]
   };
   try {
-    const page = await browser.newPage({ viewport: { width: 1280, height: 900 }, serviceWorkers: 'block' });
+    const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, serviceWorkers: 'block' });
     page.on('pageerror', error => console.log('pageerror:', error.message));
     page.on('console', message => { if (message.type() === 'error') console.log('console error:', message.text()); });
     await page.addInitScript(() => {
@@ -63,24 +78,47 @@ async function run() {
     await expect(ditadoPassado).toHaveCount(0);
     await filtro.clear();
     await expect(ditadoPassado).toBeVisible();
-    await expect(page.getByText('Painel do professor', { exact: true })).toHaveCount(0);
+    await expect(page.getByRole('heading', { name: 'Relatórios', exact: true })).toHaveCount(1);
+    await expect(page.getByRole('heading', { name: 'Evolução do acerto médio' })).toHaveCount(0);
     assert.equal(chamadas.get('/api/Professores/painel') || 0, 0, 'a página inicial não consulta estatísticas');
     await page.getByRole('link', { name: 'Relatórios', exact: true }).click();
     await expect(page).toHaveURL(/\/relatorios$/);
-    await expect(page.getByText('Painel do professor', { exact: true })).toBeVisible();
-    await expect(page.getByRole('heading', { name: 'Turmas acompanhadas', exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Relatórios', exact: true })).toBeVisible();
+    await expect(page.getByText('Turmas acompanhadas', { exact: true })).toBeVisible();
     assert.equal(chamadas.get('/api/Professores/painel'), 1, 'uma chamada do painel em Relatórios');
     assert.equal(chamadas.get('/api/Professores/meus-ditados-atribuidos'), 1, 'a lista de ditados é consultada apenas no início');
     await expect(page.getByText('126', { exact: true })).toBeVisible();
-    await expect(page.locator('.painel-metrica-valor').filter({ hasText: '78%' })).toBeVisible();
+    await expect(page.locator('.metricas').getByText('78%', { exact: true })).toBeVisible();
     await expect(page.getByText('986 respostas avaliadas', { exact: true })).toBeVisible();
     await expect(page.getByText('48', { exact: true })).toBeVisible();
     await expect(page.getByText('Evolução do acerto médio', { exact: true })).toBeVisible();
-    await expect(page.getByText('Referência comparativa: Média das turmas autorizadas no período', { exact: true })).toBeVisible();
+    const secoes = await page.locator('.layout-relatorio h2').allTextContents();
+    assert.deepEqual(secoes, [
+      'Evolução do acerto médio', 'Erros por categoria', 'Alunos acompanhados',
+      'Erros mais frequentes', 'Palavras com mais erros', 'Feedback personalizado do professor'
+    ]);
+    if (process.env.E2E_RELATORIOS_PROTOTIPO) {
+      const referencia = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+      await referencia.goto(pathToFileURL(process.env.E2E_RELATORIOS_PROTOTIPO).href + '#relatorios');
+      await expect(referencia.locator('#app h1')).toHaveText('Relatórios');
+      assert.deepEqual(secoes, await referencia.locator('#app .layout h2').allTextContents());
+      assert.deepEqual(await page.locator('.metricas dt').allTextContents(), await referencia.locator('#app .metrics dt').allTextContents());
+      await referencia.close();
+    }
     await expect(page.getByText(/Posição na turma|Risco|Tendência/)).toHaveCount(0);
-    await page.getByRole('button', { name: 'Ver turma' }).click();
-    await expect(page).toHaveURL(/\/turmas\?turmaId=10$/);
+    await expect(page.getByRole('cell', { name: 'necessário' })).toBeVisible();
+    await page.getByRole('button', { name: 'Ver mais alunos' }).click();
+    await expect(page.getByRole('cell', { name: 'Bruno' })).toBeVisible();
+    assert.equal(chamadas.get('/api/Professores/painel/feedback') || 0, 0);
+    await page.getByRole('button', { name: 'Gerar feedback' }).click();
+    await expect(page.getByText('Revise os exemplos da regra em duas frases curtas.')).toBeFocused();
+    await page.evaluate(() => { window.print = () => { window.imprimiu = true; }; });
+    await page.getByRole('button', { name: 'Exportar PDF' }).click();
+    assert.ok(await page.evaluate(() => window.imprimiu));
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), 'sem overflow horizontal desktop');
+    await page.getByRole('link', { name: '5º Ano A' }).first().click();
+    await expect(page).toHaveURL(/\/turmas\?turmaId=10$/);
+    await expect(page.getByRole('dialog').getByText('5º Ano A', { exact: true })).toBeVisible();
 
     const mobile = await browser.newPage({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block' });
     await mobile.addInitScript(() => {
@@ -88,18 +126,17 @@ async function run() {
       localStorage.setItem('usuario', JSON.stringify({ id: 1, nome: 'Professor de teste', tipo: 'Professor' }));
     });
     await abrirPainel(mobile, payload);
-    await mobile.goto(`${baseUrl}/relatorios`);
-    await expect(mobile.getByText('Painel do professor', { exact: true })).toBeVisible();
+    await expect(mobile.getByRole('heading', { name: 'Alunos acompanhados' })).toBeVisible();
     assert.ok(await mobile.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), 'sem overflow horizontal mobile');
 
-    const vazio = { ...payload, turmasAcompanhadas: 0, alunosAcompanhados: 0, acertoMedio: null, respostasAvaliadas: 0, ditadosRealizados: 0, evolucao: [], turmas: [] };
+    const vazio = { ...payload, turmasAcompanhadas: 0, alunosAcompanhados: 0, acertoMedio: null, respostasAvaliadas: 0, ditadosRealizados: 0, evolucao: [], alunos: [], erros: [], palavras: [], temMaisAlunos: false };
     const empty = await browser.newPage({ viewport: { width: 1280, height: 900 }, serviceWorkers: 'block' });
     await empty.addInitScript(() => {
       localStorage.setItem('token', 'sessao-sintetica');
       localStorage.setItem('usuario', JSON.stringify({ id: 1, nome: 'Professor de teste', tipo: 'Professor' }));
     });
     await abrirPainel(empty, vazio);
-    await expect(empty.getByText('Nenhuma turma disponível para acompanhamento.', { exact: true })).toBeVisible();
+    await expect(empty.getByText('Nenhum aluno acompanhado no recorte.', { exact: true })).toBeVisible();
     await expect(empty.getByText('—', { exact: true })).toBeVisible();
 
     const retry = await browser.newPage({ viewport: { width: 1280, height: 900 }, serviceWorkers: 'block' });
@@ -109,7 +146,7 @@ async function run() {
     });
     await configurarMock(retry, payload, { falharPrimeira: true });
     await retry.goto(`${baseUrl}/relatorios`);
-    await expect(retry.getByText('Não foi possível carregar o painel.', { exact: false })).toBeVisible();
+    await expect(retry.getByText('Não foi possível carregar os relatórios.', { exact: true })).toBeVisible();
     await retry.getByRole('button', { name: 'Tentar novamente' }).click();
     await expect(retry.getByText('Evolução do acerto médio', { exact: true })).toBeVisible();
     console.log('PASS: início do professor com ditados passados e filtro; Relatórios com navegação, indicadores, mobile, estado vazio e retry.');
