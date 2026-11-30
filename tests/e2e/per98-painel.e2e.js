@@ -6,20 +6,22 @@ const baseUrl = process.env.E2E_BASE_URL;
 
 async function configurarMock(page, payload, { falharPrimeira = false } = {}) {
   const chamadas = new Map();
+  let feedbackSalvo;
   await page.route('**/api/**', route => {
     const url = new URL(route.request().url());
     const path = url.pathname;
     chamadas.set(path, (chamadas.get(path) || 0) + 1);
     if (path.endsWith('/Professores/painel/feedback')) {
       assert.equal(route.request().method(), 'POST');
-      return route.fulfill({ json: { texto: 'Revise os exemplos da regra em duas frases curtas.' } });
+      feedbackSalvo = { texto: 'Revise os exemplos da regra em duas frases curtas.', criadoEm: '2026-11-24T13:00:00Z' };
+      return route.fulfill({ json: feedbackSalvo });
     }
     if (path.endsWith('/Professores/painel')) {
       if (falharPrimeira && chamadas.get(path) === 1) return route.fulfill({ status: 503, json: { mensagem: 'indisponível' } });
       if (url.searchParams.get('paginaAlunos') === '2') return route.fulfill({ json: {
         ...payload, alunos: [{ ...payload.alunos[0], alunoId: 2, nome: 'Bruno' }], temMaisAlunos: false
       } });
-      return route.fulfill({ json: payload });
+      return route.fulfill({ json: { ...payload, feedback: feedbackSalvo } });
     }
     if (path.endsWith('/Professores/meus-ditados-atribuidos')) {
       return route.fulfill({ json: [{
@@ -112,6 +114,9 @@ async function run() {
     assert.equal(chamadas.get('/api/Professores/painel/feedback') || 0, 0);
     await page.getByRole('button', { name: 'Gerar feedback' }).click();
     await expect(page.getByText('Revise os exemplos da regra em duas frases curtas.')).toBeFocused();
+    await page.reload();
+    await expect(page.getByText('Revise os exemplos da regra em duas frases curtas.')).toBeVisible();
+    assert.equal(chamadas.get('/api/Professores/painel/feedback'), 1, 'reabrir o painel não gera outro feedback');
     await page.evaluate(() => { window.print = () => { window.imprimiu = true; }; });
     await page.getByRole('button', { name: 'Exportar PDF' }).click();
     assert.ok(await page.evaluate(() => window.imprimiu));

@@ -193,6 +193,7 @@ async function carregar() {
   try {
     const dados = await ditadoService.obterPainelProfessor()
     painel.value = dados
+    feedback.value = dados.feedback?.texto ?? ''
     alunos.value = dados.alunos
     palavras.value = dados.palavras
     paginas.alunos.mais = dados.temMaisAlunos
