@@ -144,7 +144,7 @@
       </v-col>
     </v-row>
 
-    <v-snackbar v-model="snackbar.show" :color="snackbar.color" :timeout="3000">
+    <v-snackbar v-model="snackbar.show" :color="snackbar.color" :timeout="snackbar.color === 'error' ? 8000 : 3000">
       {{ snackbar.mensagem }}
     </v-snackbar>
   </v-container>
@@ -254,7 +254,7 @@ async function salvarAlunos() {
   } catch (erro) {
     console.error('Erro ao salvar alunos:', erro)
     mostrarSnackbar(
-      erro.response?.data?.message || 'Erro ao salvar alunos',
+      erro.response?.data?.mensagem || erro.response?.data?.message || 'Não foi possível salvar os alunos. Tente novamente.',
       'error'
     )
   } finally {

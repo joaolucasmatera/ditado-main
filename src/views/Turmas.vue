@@ -219,6 +219,19 @@
               rows="3"
               class="mb-4"
             />
+            <v-autocomplete
+              v-model="formDados.coprofessoresIds"
+              :items="opcoesCoprofessores"
+              :loading="carregandoCoprofessores"
+              :disabled="!coprofessoresCarregados"
+              item-title="nome"
+              item-value="id"
+              label="Coprofessores"
+              multiple
+              chips
+              closable-chips
+              variant="outlined"
+            />
           </v-form>
         </v-card-text>
 
@@ -497,6 +510,9 @@ const salvando = ref(false)
 const deletando = ref(false)
 
 const formTurma = ref(null)
+const opcoesCoprofessores = ref([])
+const carregandoCoprofessores = ref(false)
+const coprofessoresCarregados = ref(false)
 const formDados = ref({
   nome: '',
   serie: null,
@@ -613,9 +629,11 @@ function abrirFormulario() {
     anoLetivo: new Date().getFullYear(),
     semestre: '',
     descricao: '',
-    alunosIds: []
+    alunosIds: [],
+    coprofessoresIds: []
   }
   dialogFormulario.value = true
+  carregarCoprofessores(authStore.usuario.id)
 }
 
 function editarTurma(turma) {
@@ -626,10 +644,30 @@ function editarTurma(turma) {
     anoLetivo: turma.anoLetivo,
     semestre: turma.semestre || '',
     descricao: turma.descricao || '',
-    alunosIds: turma.alunos?.map(a => a.id) || []
+    alunosIds: turma.alunos?.map(a => a.id) || [],
+    coprofessoresIds: [...(turma.coprofessoresIds || [])]
   }
   turmaSelecionada.value = turma
   dialogFormulario.value = true
+  carregarCoprofessores(turma.professorResponsavelId)
+}
+
+async function carregarCoprofessores(responsavelId) {
+  opcoesCoprofessores.value = []
+  coprofessoresCarregados.value = false
+  carregandoCoprofessores.value = true
+  const dados = formDados.value
+  try {
+    const usuarios = await usuarioService.listarTodos()
+    if (formDados.value !== dados) return
+    opcoesCoprofessores.value = usuarios.filter(u => u.id !== responsavelId &&
+      (dados.coprofessoresIds.includes(u.id) || (u.ativo && ['Professor', 'Administrador'].includes(u.tipo))))
+    coprofessoresCarregados.value = true
+  } catch {
+    if (formDados.value === dados) mostrarSnackbar('Não foi possível carregar os coprofessores.', 'error')
+  } finally {
+    if (formDados.value === dados) carregandoCoprofessores.value = false
+  }
 }
 
 async function salvarTurma() {
@@ -646,7 +684,7 @@ async function salvarTurma() {
         anoLetivo: formDados.value.anoLetivo,
         semestre: formDados.value.semestre || null,
         descricao: formDados.value.descricao || null,
-        alunosIds: formDados.value.alunosIds
+        ...(coprofessoresCarregados.value && { coprofessoresIds: formDados.value.coprofessoresIds })
       })
       mostrarSnackbar('Turma atualizada com sucesso!', 'success')
     } else {
@@ -664,6 +702,7 @@ async function salvarTurma() {
         descricao: formDados.value.descricao || null,
         professorResponsavelId: authStore.usuario.id,
         escolaId,
+        coprofessoresIds: formDados.value.coprofessoresIds,
         alunosIds: formDados.value.alunosIds
       })
       mostrarSnackbar('Turma criada com sucesso!', 'success')

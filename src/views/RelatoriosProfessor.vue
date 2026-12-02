@@ -30,17 +30,34 @@
           <div class="graficos">
             <section aria-labelledby="rel-evolucao">
               <h2 id="rel-evolucao">Evolução do acerto médio</h2>
-              <template v-if="painel.evolucao.length">
+              <div v-if="painel.respostasAvaliadas" class="controles-evolucao">
                 <p class="legenda">Todas as turmas</p>
-                <GraficoEvolucaoRelatorios :pontos="painel.evolucao" />
+                <label class="contexto agrupamento">
+                  Agrupar por
+                  <select v-model="agrupamento" @change="carregarEvolucao">
+                    <option value="dia">Dia</option>
+                    <option value="semana">Semana</option>
+                    <option value="mes">Mês</option>
+                  </select>
+                </label>
+              </div>
+              <p v-if="carregandoEvolucao" class="contexto" role="status">Atualizando gráfico…</p>
+              <div v-else-if="falhaEvolucao" role="alert">
+                <p class="contexto">Não foi possível atualizar o gráfico.</p>
+                <button type="button" class="mais" @click="carregarEvolucao">Tentar novamente</button>
+              </div>
+              <template v-else-if="painel.evolucao.length">
+                <GraficoEvolucaoRelatorios :pontos="painel.evolucao" :agrupamento="agrupamento" />
                 <details>
                   <summary>Consultar valores do gráfico</summary>
                   <div class="rolagem">
                     <table>
-                      <thead><tr><th>Data</th><th class="num">Todas as turmas</th></tr></thead>
+                      <thead><tr><th>{{ rotulosPeriodo[agrupamento] }}</th><th class="num">Acerto médio</th><th class="num">Respostas</th></tr></thead>
                       <tbody>
                         <tr v-for="ponto in painel.evolucao" :key="ponto.periodo">
-                          <td>{{ data(ponto.periodo) }}</td><td class="num">{{ percentual(ponto.acertoMedio) }}</td>
+                          <td>{{ periodoEvolucao(ponto.periodo) }}</td>
+                          <td class="num">{{ percentual(ponto.acertoMedio) }}</td>
+                          <td class="num">{{ numero(ponto.respostasAvaliadas) }}</td>
                         </tr>
                       </tbody>
                     </table>
@@ -53,15 +70,14 @@
             <section aria-labelledby="rel-categorias">
               <h2 id="rel-categorias">Erros por categoria</h2>
               <template v-if="categorias.length">
-                <p class="contexto">Ocorrências registradas</p>
-                <p class="legenda">Todas as turmas · {{ numero(painel.respostasAvaliadas) }} respostas</p>
+                <p class="legenda">Todas as turmas</p>
+                <p class="contexto">{{ numero(totalCategorias) }} {{ totalCategorias === 1 ? 'ocorrência com categoria' : 'ocorrências com categoria' }}</p>
                 <div class="rolagem barras-rolagem" tabindex="0" role="region" aria-label="Gráfico de categorias">
                   <div class="categorias" aria-hidden="true">
                     <div v-for="categoria in categorias" :key="categoria.codigo" class="categoria">
                       <div class="fundo-barra">
-                        <div class="barra" :style="{ height: (categoria.ocorrencias / (maiorCategoria * 1.2) * 100) + '%' }">
-                          <span>{{ numero(categoria.ocorrencias) }}</span>
-                        </div>
+                        <span>{{ numero(categoria.ocorrencias) }} de {{ numero(totalCategorias) }}</span>
+                        <div class="barra" :style="{ height: (categoria.ocorrencias / totalCategorias * 80) + '%' }"></div>
                       </div>
                       <small>{{ categoria.nome }}</small>
                     </div>
@@ -71,11 +87,11 @@
                   <summary>Ver contagens e bases</summary>
                   <div class="rolagem">
                     <table>
-                      <thead><tr><th>Tipo cadastrado</th><th class="num">Todas as turmas</th></tr></thead>
+                      <thead><tr><th>Categoria</th><th class="num">Ocorrências</th></tr></thead>
                       <tbody>
                         <tr v-for="categoria in categorias" :key="categoria.codigo">
                           <td>{{ categoria.nome }}</td>
-                          <td class="num">{{ numero(categoria.ocorrencias) }} de {{ numero(categoria.respostasAvaliadas) }}</td>
+                          <td class="num">{{ numero(categoria.ocorrencias) }} de {{ numero(totalCategorias) }}</td>
                         </tr>
                       </tbody>
                     </table>
@@ -112,12 +128,13 @@
         <div class="coluna">
           <section aria-labelledby="rel-erros">
             <h2 id="rel-erros">Erros mais frequentes</h2>
-            <p class="contexto">{{ erros.length ? 'Ocorrências em respostas avaliadas' : 'Nenhum erro registrado no recorte.' }}</p>
+            <p v-if="erros.length" class="contexto">{{ numero(totalErros) }} {{ totalErros === 1 ? 'erro registrado' : 'erros registrados' }}</p>
+            <p v-else class="contexto">Nenhum erro registrado no recorte.</p>
             <ul v-if="erros.length" class="erros-lista" tabindex="0" aria-label="Tipos de erro por frequência">
               <li v-for="(erro, i) in erros" :key="erro.nome">
                 <span>{{ erro.nome }}</span>
-                <progress :value="erro.ocorrencias" :max="maiorErro" aria-hidden="true" :style="{ '--cor-erro': coresErros[i % coresErros.length] }" />
-                <span class="num contexto">{{ numero(erro.ocorrencias) }} de {{ numero(erro.respostasAvaliadas) }}</span>
+                <progress :value="erro.ocorrencias" :max="totalErros" aria-hidden="true" :style="{ '--cor-erro': coresErros[i % coresErros.length] }" />
+                <span class="num contexto">{{ numero(erro.ocorrencias) }} de {{ numero(totalErros) }}</span>
               </li>
             </ul>
             <p v-if="painel.respostasAguardandoClassificacao" class="contexto pendencia">
@@ -170,6 +187,7 @@ import { ditadoService } from '@/services/ditadoService'
 
 const formatador = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 2 })
 const formatoData = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeZone: 'UTC' })
+const formatoMes = new Intl.DateTimeFormat('pt-BR', { month: 'short', year: 'numeric', timeZone: 'UTC' })
 const numero = valor => formatador.format(valor)
 const percentual = valor => valor == null ? '—' : numero(valor) + '%'
 const data = valor => valor ? formatoData.format(new Date(valor)) : '—'
@@ -180,14 +198,20 @@ const imprimir = () => {
 }
 
 const painel = ref(null)
+const agrupamento = ref('semana')
+const rotulosPeriodo = { dia: 'Dia', semana: 'Semana a partir de', mes: 'Mês' }
+const carregandoEvolucao = ref(false)
+const falhaEvolucao = ref(false)
+let consultaEvolucao = 0
+const periodoEvolucao = valor => agrupamento.value === 'mes' ? formatoMes.format(new Date(valor)) : data(valor)
 const carregando = ref(true)
 const falha = ref(false)
 const alunos = ref([])
 const palavras = ref([])
 const erros = computed(() => painel.value?.erros ?? [])
 const categorias = computed(() => painel.value?.categorias ?? [])
-const maiorErro = computed(() => Math.max(1, ...erros.value.map(erro => erro.ocorrencias)))
-const maiorCategoria = computed(() => Math.max(1, ...categorias.value.map(categoria => categoria.ocorrencias)))
+const totalErros = computed(() => erros.value.reduce((total, erro) => total + erro.ocorrencias, 0))
+const totalCategorias = computed(() => categorias.value.reduce((total, categoria) => total + categoria.ocorrencias, 0))
 const paginas = reactive({
   alunos: { atual: 1, mais: false, carregando: false, erro: false },
   palavras: { atual: 1, mais: false, carregando: false, erro: false },
@@ -197,7 +221,7 @@ async function carregar() {
   carregando.value = true
   falha.value = false
   try {
-  const dados = await ditadoService.obterPainelProfessor()
+    const dados = await ditadoService.obterPainelProfessor()
     painel.value = dados
     feedback.value = dados.feedback?.texto ?? ''
     feedbackModelo.value = dados.feedback?.modelo ?? ''
@@ -209,6 +233,20 @@ async function carregar() {
     falha.value = true
   } finally {
     carregando.value = false
+  }
+}
+
+async function carregarEvolucao() {
+  const consulta = ++consultaEvolucao
+  carregandoEvolucao.value = true
+  falhaEvolucao.value = false
+  try {
+    const dados = await ditadoService.obterPainelProfessor({ agrupamento: agrupamento.value })
+    if (consulta === consultaEvolucao) painel.value.evolucao = dados.evolucao
+  } catch {
+    if (consulta === consultaEvolucao) falhaEvolucao.value = true
+  } finally {
+    if (consulta === consultaEvolucao) carregandoEvolucao.value = false
   }
 }
 
@@ -306,13 +344,17 @@ tbody tr:last-child td { border-bottom: 0; }
 .num { text-align: right; white-space: nowrap; }
 .legenda { margin: 4px 0; }
 .legenda::before { content: ''; display: inline-block; width: 18px; height: 3px; margin-right: 8px; vertical-align: middle; background: var(--grafico); }
+.controles-evolucao { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; margin-bottom: 8px; }
+.agrupamento { display: inline-flex; align-items: center; gap: 8px; }
+.agrupamento select { appearance: auto; color: var(--acao); background: var(--superficie); border: 1px solid #8aa4b6; border-radius: 4px; min-height: 36px; padding: 4px 8px; }
+.agrupamento select:hover { background: #e5eef6; }
 .barras-rolagem { margin-block: 8px; }
-.categorias { display: grid; grid-auto-flow: column; grid-auto-columns: 76px; width: max-content; }
+.categorias { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(76px, 1fr); width: 100%; }
 .categoria { display: grid; grid-template-rows: 156px auto; gap: 4px; min-width: 0; text-align: center; }
 .categoria small { font-size: .75rem; overflow-wrap: anywhere; padding-inline: 4px; }
-.fundo-barra { display: flex; align-items: end; justify-content: center; border-bottom: 1px solid #8aa4b6; background: repeating-linear-gradient(to top, transparent 0 calc(25% - 1px), var(--borda) calc(25% - 1px) 25%); }
-.barra { position: relative; width: 28px; background: var(--grafico); }
-.barra span { position: absolute; inset: auto auto calc(100% + 4px) 50%; transform: translateX(-50%); font-size: .75rem; }
+.fundo-barra { display: flex; flex-direction: column; align-items: center; justify-content: end; gap: 4px; border-bottom: 1px solid #8aa4b6; background: repeating-linear-gradient(to top, transparent 0 calc(25% - 1px), var(--borda) calc(25% - 1px) 25%); }
+.fundo-barra span { font-size: .75rem; overflow-wrap: anywhere; }
+.barra { width: 28px; background: var(--grafico); }
 .erros-lista { list-style: none; max-height: 240px; padding: 0; margin: 8px 0 0; overflow: auto; }
 .erros-lista li { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(32px, 1fr) max-content; align-items: center; gap: 8px; padding: 5px 0; border-bottom: 1px solid var(--borda); font-size: .875rem; }
 .erros-lista li:last-child { border-bottom: 0; }
@@ -333,7 +375,7 @@ article { white-space: pre-wrap; overflow-wrap: anywhere; margin-top: 12px; }
 @media print {
   :global(.pagina-relatorios .v-app-bar), :global(.pagina-relatorios .v-navigation-drawer) { display: none !important; }
   :global(.pagina-relatorios .v-main) { padding: 0 !important; background: white !important; }
-  .relatorios button { display: none; }
+  .relatorios button, .agrupamento { display: none; }
   .layout-relatorio, .graficos, .coluna { display: block; }
   .rolagem, .erros-lista { max-height: none; overflow: visible; }
   section { break-inside: avoid; margin-bottom: 12px; }
