@@ -61,6 +61,21 @@ export const ditadoService = {
     }
   },
 
+  async obterPainelProfessor(params) {
+    try {
+      const response = await api.get('/Professores/painel', { params })
+      return response.data
+    } catch (erro) {
+      console.error('Erro ao carregar painel do professor:', erro.response?.data || erro)
+      throw erro
+    }
+  },
+
+  async gerarFeedbackProfessor() {
+    const response = await api.post('/Professores/painel/feedback', null, { timeout: 65000 })
+    return response.data
+  },
+
   async buscarPorId(id) {
     try {
       const response = await api.get(`/Ditados/${id}`)
