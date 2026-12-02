@@ -92,6 +92,7 @@
                 <v-btn
                   v-bind="props"
                   icon="mdi-account-cog"
+                  aria-label="Gerenciar alunos"
                   size="small"
                   variant="text"
                   color="info"
@@ -104,6 +105,7 @@
                 <v-btn
                   v-bind="props"
                   icon="mdi-eye"
+                  aria-label="Visualizar detalhes"
                   size="small"
                   variant="text"
                   color="primary"
@@ -129,6 +131,7 @@
                 <v-btn
                   v-bind="props"
                   icon="mdi-pencil"
+                  aria-label="Editar turma"
                   size="small"
                   variant="text"
                   color="warning"
@@ -141,6 +144,7 @@
                 <v-btn
                   v-bind="props"
                   icon="mdi-delete"
+                  aria-label="Excluir turma"
                   size="small"
                   variant="text"
                   color="error"

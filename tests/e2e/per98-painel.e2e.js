@@ -3,6 +3,7 @@ const { pathToFileURL } = require('node:url');
 const { chromium, expect } = require('playwright/test');
 
 const baseUrl = process.env.E2E_BASE_URL;
+const mensagemSemVinculo = 'Você não é professor dessa turma. Peça para o professor responsável incluir você nas configurações da turma.';
 
 async function configurarMock(page, payload, { falharPrimeira = false } = {}) {
   const chamadas = new Map();
@@ -40,9 +41,15 @@ async function configurarMock(page, payload, { falharPrimeira = false } = {}) {
       }] });
     }
     const turma = { id: 10, nome: '5º Ano A', serie: 5, totalAlunos: 4, alunos: [] };
+    const turmaSemVinculo = { id: 9, nome: 'Turma sem vínculo', serie: 5, anoLetivo: 2026, alunos: [] };
+    if (path.endsWith('/Turmas/9')) {
+      return route.request().method() === 'PUT'
+        ? route.fulfill({ status: 403, json: { mensagem: mensagemSemVinculo } })
+        : route.fulfill({ json: turmaSemVinculo });
+    }
     if (path.endsWith('/Turmas/10')) return route.fulfill({ json: turma });
     if (path.endsWith('/Turmas/10/ditados')) return route.fulfill({ json: [{ id: 2, titulo: 'Ditado de revisão', dataLimite: '2026-12-01T12:00:00Z' }] });
-    if (path.endsWith('/Turmas')) return route.fulfill({ json: [turma] });
+    if (path.endsWith('/Turmas')) return route.fulfill({ json: [turma, turmaSemVinculo] });
     return route.fulfill({ json: [] });
   });
   return chamadas;
@@ -192,7 +199,27 @@ async function run() {
     await configurarMock(drill, payload);
     await drill.goto(`${baseUrl}/turmas`);
     await expect(drill.getByRole('heading', { name: 'Turmas' })).toBeVisible();
-    await drill.getByRole('button', { name: 'Ver ditados atribuídos' }).click();
+    const linhaSemVinculo = drill.getByRole('row').filter({ hasText: 'Turma sem vínculo' });
+    const aguardarAtualizacaoTurma9 = () => drill.waitForResponse(resposta =>
+      new URL(resposta.url()).pathname.endsWith('/Turmas/9') && resposta.request().method() === 'PUT');
+
+    await linhaSemVinculo.getByRole('button', { name: 'Editar turma' }).click();
+    const editar = drill.getByRole('dialog').filter({ hasText: 'Editar Turma' });
+    const retornoEdicao = aguardarAtualizacaoTurma9();
+    await editar.getByRole('button', { name: 'Atualizar' }).click();
+    assert.equal((await retornoEdicao).status(), 403);
+    await expect(drill.getByText(mensagemSemVinculo, { exact: true })).toBeVisible();
+    await editar.getByRole('button', { name: 'Cancelar' }).click();
+
+    await linhaSemVinculo.getByRole('button', { name: 'Gerenciar alunos' }).click();
+    await expect(drill).toHaveURL(/\/inseriraluno\/9$/);
+    const retornoMatricula = aguardarAtualizacaoTurma9();
+    await drill.getByRole('button', { name: 'Salvar', exact: true }).click();
+    assert.equal((await retornoMatricula).status(), 403);
+    await expect(drill.getByText(mensagemSemVinculo, { exact: true })).toBeVisible();
+    await drill.goto(`${baseUrl}/turmas`);
+    await drill.getByRole('row').filter({ hasText: '5º Ano A' })
+      .getByRole('button', { name: 'Ver ditados atribuídos' }).click();
     await expect(drill.getByText('Ditados — 5º Ano A', { exact: true })).toBeVisible();
     await drill.getByText('Ditado de revisão', { exact: true }).click();
     await expect(drill).toHaveURL(/\/turmas\/10\/ditados\/2\/resultados$/);
