@@ -1,5 +1,10 @@
 <template>
-  <v-container>
+  <v-container class="pagina-resultado">
+    <v-btn color="primary" size="large" variant="text" class="mb-4 text-none" prepend-icon="mdi-arrow-left"
+      @click="voltarParaDitados">
+      Voltar
+    </v-btn>
+
     <div v-if="carregando && !resultado" class="text-center py-12">
       <v-progress-circular indeterminate color="primary" size="64"></v-progress-circular>
       <p class="text-grey mt-4">Carregando resultado...</p>
@@ -8,17 +13,14 @@
     <v-row v-else-if="resultado">
       <v-col cols="12">
         <!-- Resumo do Resultado -->
-        <v-card elevation="1" class="mb-6">
-          <v-card-title class="titulo-resultado d-flex align-center border-b">
-            <v-icon class="mr-3" color="success" size="large">mdi-check-circle</v-icon>
-            <span class="text-h5 font-weight-bold">Ditado Concluído!</span>
-          </v-card-title>
-          <v-card-text class="resumo-resultado">
+        <section class="resumo-resultado mb-6" aria-labelledby="titulo-resultado">
+          <div class="cabecalho-resultado">
+            <h1 id="titulo-resultado" class="titulo-resultado">Ditado Concluído!</h1>
             <v-select v-if="tentativas.length || carregandoHistorico"
               :model-value="resultado.respostaDitadoId" :items="opcoesTentativa"
               :loading="carregando || carregandoHistorico" :readonly="carregando || carregandoHistorico"
               label="Tentativa" variant="outlined" density="comfortable" hide-details="auto"
-              class="seletor-tentativa mb-4" @update:model-value="selecionarTentativa">
+              class="seletor-tentativa" @update:model-value="selecionarTentativa">
               <template #selection="{ item }">
                 <span v-if="item.raw.estrelas != null" class="tentativa-selecionada">
                   {{ item.title }}
@@ -41,9 +43,10 @@
                 </v-list-item>
               </template>
             </v-select>
-            <p v-else-if="falhaHistorico" class="text-body-2 mb-4" role="status">
+            <p v-else-if="falhaHistorico" class="text-body-2" role="status">
               Não foi possível carregar as outras tentativas.
             </p>
+          </div>
             <div class="painel-estrelas">
               <h2 class="incentivo-resultado">{{ incentivo }}</h2>
               <div class="estrelas-nota" role="img" :aria-label="`${estrelas} de 3 estrelas`">
@@ -63,43 +66,50 @@
               </div>
             </div>
             <dl class="metricas-resultado">
-              <div><dt>Nota</dt><dd>{{ resultado.nota }}%</dd></div>
+              <div><dt>Nota</dt><dd>{{ notaTentativa.format(resultado.nota) }}%</dd></div>
               <div><dt>Acertos</dt><dd class="metrica-acertos">{{ resultado.acertos }}</dd></div>
               <div><dt>Erros</dt><dd class="metrica-erros">{{ resultado.erros }}</dd></div>
             </dl>
-          </v-card-text>
-        </v-card>
+        </section>
 
         <!-- Respostas e dicas -->
-        <v-card elevation="1" class="mb-6">
-          <v-card-title class="px-4 px-sm-6 pt-5 text-h6 font-weight-bold">Suas palavras</v-card-title>
-          <v-card-text class="px-4 px-sm-6">
-            <ol class="lista-respostas">
-              <li v-for="detalhe in resultado.detalhes" :key="detalhe.segmentoId" class="resposta-palavra">
-                <p class="d-flex align-center ga-2 font-weight-bold mb-2">
-                  <v-icon :color="detalhe.correto ? 'success' : 'warning'" aria-hidden="true">
-                    {{ detalhe.correto ? 'mdi-check-circle-outline' : 'mdi-pencil-outline' }}
-                  </v-icon>
+        <section class="secao-palavras mb-6" aria-labelledby="titulo-palavras">
+          <h2 id="titulo-palavras" class="titulo-secao">Suas palavras</h2>
+            <ol class="lista-respostas" role="list">
+              <li v-for="{ detalhe, escrita, resposta } in cartoesPalavras" :key="detalhe.segmentoId"
+                class="resposta-palavra" :class="{ 'resposta-palavra--acerto': detalhe.correto }">
+                <p class="titulo-palavra d-flex align-center ga-3">
+                  <span class="selo-palavra" aria-hidden="true">
+                    <v-icon>{{ detalhe.correto ? 'mdi-check-bold' : 'mdi-pencil-outline' }}</v-icon>
+                  </span>
                   {{ detalhe.correto ? 'Você acertou!' : detalhe.respostaAusente ? 'Faltou responder' : 'A escrita ficou diferente' }}
                 </p>
                 <dl class="comparacao-palavras">
                   <div>
                     <dt>Você escreveu</dt>
-                    <dd>{{ detalhe.respostaAusente || !detalhe.respostaFornecida ? 'Sem resposta' : detalhe.respostaFornecida }}</dd>
+                    <dd>{{ escrita[0] }}<span v-if="escrita[1]" class="trecho-palavra trecho-palavra--escrita">{{ escrita[1] }}</span>{{ escrita[2] }}</dd>
                   </div>
                   <div>
                     <dt>Resposta certa</dt>
-                    <dd>{{ detalhe.respostaEsperada }}</dd>
+                    <dd>{{ resposta[0] }}<span v-if="resposta[1]" class="trecho-palavra trecho-palavra--correta">{{ resposta[1] }}</span>{{ resposta[2] }}</dd>
                   </div>
                 </dl>
 
                 <template v-if="!detalhe.correto">
+                  <p v-if="detalhe.errosIdentificados?.length" class="dica-palavra mt-3 mb-0">
+                    <strong>{{ detalhe.errosIdentificados.length === 1 ? 'Erro identificado:' : 'Erros identificados:' }}</strong>
+                    {{ detalhe.errosIdentificados.join('; ') }}
+                  </p>
                   <div v-if="detalhe.dicas?.length" class="mt-3">
-                    <p class="font-weight-bold mb-1">{{ detalhe.dicas.length === 1 ? 'Dica' : 'Dicas' }}</p>
+                    <p class="font-weight-bold mb-1">Dica do professor</p>
                     <p v-for="dica in detalhe.dicas" :key="dica" class="dica-palavra mb-1">{{ dica }}</p>
                   </div>
-                  <p v-else-if="!estadosDica[detalhe.estadoDica]" class="mt-3 mb-0">
-                    Leia a resposta certa e tente escrever de novo.
+                  <div v-if="detalhe.feedbackPedagogicoErro" class="mt-3">
+                    <p class="font-weight-bold mb-1">Dica da IA:</p>
+                    <p class="dica-palavra mb-0">{{ detalhe.feedbackPedagogicoErro }}</p>
+                  </div>
+                  <p v-if="!detalhe.dicas?.length && !detalhe.feedbackPedagogicoErro && !estadosDica[detalhe.estadoDica]" class="mt-3 mb-0">
+                    {{ explicarDiferenca(detalhe) }}
                   </p>
                   <p v-if="estadosDica[detalhe.estadoDica]" class="estado-dica d-flex align-start ga-2 mt-3 mb-0">
                     <v-icon :color="estadosDica[detalhe.estadoDica].cor" aria-hidden="true">
@@ -110,17 +120,23 @@
                 </template>
               </li>
             </ol>
-          </v-card-text>
-        </v-card>
+        </section>
+
+        <section v-if="paragrafosFeedback.length" class="feedback-tentativa mb-6" aria-labelledby="titulo-feedback">
+          <h2 id="titulo-feedback" class="titulo-feedback">
+            <span class="icone-feedback" aria-hidden="true"><v-icon>mdi-notebook-outline</v-icon></span>
+            Feedback da IA sobre sua tentativa
+          </h2>
+          <div class="texto-feedback">
+            <p v-for="(paragrafo, indice) in paragrafosFeedback" :key="indice">{{ paragrafo }}</p>
+          </div>
+        </section>
 
         <!-- Botões de Ação -->
-        <v-row>
-          <v-col cols="12" class="text-center">
-            <v-btn color="primary" size="large" prepend-icon="mdi-home" @click="voltarParaDitados">
-              Voltar para Meus Ditados
-            </v-btn>
-          </v-col>
-        </v-row>
+        <v-btn color="primary" size="large" variant="flat" class="text-none" prepend-icon="mdi-arrow-left"
+          @click="voltarParaDitados">
+          Voltar para Meus Ditados
+        </v-btn>
       </v-col>
     </v-row>
 
@@ -168,11 +184,61 @@ const incentivo = computed(() => {
   return 'Todo mundo erra de vez em quando, o importante é não desistir!';
 });
 
+const cartoesPalavras = computed(() => (resultado.value?.detalhes ?? []).map(detalhe => {
+  const esperado = detalhe.respostaEsperada;
+  const escrito = !detalhe.respostaAusente && detalhe.respostaFornecida;
+  if (!escrito) return { detalhe, escrita: ['Sem resposta'], resposta: [esperado] };
+  if (detalhe.correto) return { detalhe, escrita: ['', escrito], resposta: ['', esperado] };
+
+  const esquerda = Array.from(escrito.normalize('NFC'));
+  const direita = Array.from(esperado.normalize('NFC'));
+  const limite = Math.min(esquerda.length, direita.length);
+  let inicio = 0;
+  while (inicio < limite && esquerda[inicio] === direita[inicio]) inicio++;
+
+  let sufixo = 0;
+  while (sufixo < limite - inicio && esquerda.at(-1 - sufixo) === direita.at(-1 - sufixo)) sufixo++;
+
+  const partes = letras => [
+    letras.slice(0, inicio).join(''),
+    letras.slice(inicio, letras.length - sufixo).join(''),
+    letras.slice(letras.length - sufixo).join(''),
+  ];
+
+  return { detalhe, escrita: partes(esquerda), resposta: partes(direita) };
+}));
+
+const paragrafosFeedback = computed(() => {
+  const texto = resultado.value?.feedbackPedagogicoTentativa?.trim();
+  if (!texto) return [];
+  if (typeof Intl.Segmenter !== 'function') return [texto];
+  const frases = new Intl.Segmenter('pt-BR', { granularity: 'sentence' });
+  return Array.from(frases.segment(texto), item => item.segment.trim()).filter(Boolean);
+});
+
 const estadosDica = {
-  Aguardando: { texto: 'Sua dica ainda está sendo preparada.', icone: 'mdi-clock-outline', cor: 'info' },
+  Aguardando: { texto: 'A dica da IA ainda está sendo preparada. Volte a este resultado mais tarde para ver a análise.', icone: 'mdi-clock-outline', cor: 'info' },
   EmRevisao: { texto: 'Esta palavra ainda está em revisão.', icone: 'mdi-magnify', cor: 'warning' },
   Indisponivel: { texto: 'Uma parte da correção não ficou pronta.', icone: 'mdi-alert-circle-outline', cor: 'error' },
 };
+
+function explicarDiferenca({ respostaEsperada, respostaFornecida, respostaAusente }) {
+  if (respostaAusente) return 'Releia a frase e tente preencher esta palavra.';
+
+  const esperado = respostaEsperada.trim().normalize('NFC');
+  const escrito = respostaFornecida.trim().normalize('NFC');
+  const letras = Array.from(esperado);
+  const letrasEscritas = Array.from(escrito);
+  if (escrito && letras.length === letrasEscritas.length + 1) {
+    const posicao = letras.findIndex((letra, i) => letra !== letrasEscritas[i]);
+    const [letra] = letras.splice(posicao, 1);
+    if (/^\p{L}$/u.test(letra) && letras.join('') === escrito) {
+      return `Faltou a letra “${letra}” para escrever “${esperado}”.`;
+    }
+  }
+
+  return `Nesta frase, a resposta era “${esperado}”. Compare com “${escrito}”.`;
+}
 
 const snackbar = ref({
   show: false,
@@ -250,6 +316,19 @@ function mostrarSnackbar(mensagem, cor = 'info') {
 </script>
 
 <style scoped>
+.pagina-resultado {
+  max-inline-size: 56rem;
+  padding: clamp(0.75rem, 3vw, 1.5rem);
+  color: #162e48;
+}
+
+.titulo-secao {
+  margin-bottom: 0.75rem;
+  font-size: clamp(1.125rem, 2.5vw, 1.375rem);
+  font-weight: 700;
+  line-height: 1.3;
+}
+
 .lista-respostas {
   display: grid;
   gap: 12px;
@@ -259,25 +338,130 @@ function mostrarSnackbar(mensagem, cor = 'info') {
 
 .resposta-palavra {
   min-width: 0;
-  padding: 14px;
-  border: 1px solid rgba(var(--v-theme-on-surface), 0.12);
-  border-radius: 12px;
+  padding: clamp(0.75rem, 3vw, 1.25rem);
+  border: 1px solid #abbfd2;
+  border-radius: 16px;
+  background: #fff;
+  font-size: 1rem;
+  line-height: 1.5;
   overflow-wrap: anywhere;
+}
+
+.titulo-palavra {
+  margin-bottom: 0.75rem;
+  color: #162e48;
+  font-size: clamp(1rem, 3vw, 1.375rem);
+  line-height: 1.3;
+  font-weight: 700;
+}
+
+.selo-palavra {
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 8px;
+  color: #784303;
+  background: #fff1d8;
+}
+
+.resposta-palavra--acerto .selo-palavra {
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: 50%;
+  color: #166534;
+  background: #c3f0b5;
 }
 
 .comparacao-palavras {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 12rem));
   gap: 12px;
 }
 
+.resposta-palavra--acerto .comparacao-palavras {
+  max-inline-size: 27rem;
+  padding: 0.75rem;
+  border-radius: 10px;
+  background: #e8f8e9;
+  color: #162e48;
+}
+
 .comparacao-palavras dt {
-  font-size: 0.875rem;
-  color: rgba(var(--v-theme-on-surface), 0.74);
+  font-size: 1rem;
+  line-height: 1.35;
+  font-weight: 500;
 }
 
 .comparacao-palavras dd {
-  font-weight: 600;
+  margin-top: 0.25rem;
+  font-size: clamp(1.25rem, 4.4vw, 2.25rem);
+  line-height: 1.4;
+  font-weight: 700;
+}
+
+.trecho-palavra {
+  border-radius: 0.2em;
+  text-decoration: underline;
+  text-underline-offset: 0.16em;
+  text-decoration-thickness: 0.09em;
+}
+
+.trecho-palavra--escrita {
+  background: #ffebbb;
+  color: #432904;
+}
+
+.trecho-palavra--correta {
+  background: #d7edf9;
+  color: #143a56;
+}
+
+.resposta-palavra--acerto .trecho-palavra {
+  background: transparent;
+  color: inherit;
+  text-decoration-color: #247636;
+}
+
+.feedback-tentativa {
+  padding: clamp(1rem, 3vw, 1.75rem);
+  border: 1px solid #abbfd2;
+  border-radius: 16px;
+  background: #eef6fc;
+  color: #162e48;
+}
+
+.titulo-feedback {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-bottom: 0.75rem;
+  font-size: clamp(1.125rem, 3vw, 1.375rem);
+  line-height: 1.3;
+  font-weight: 700;
+  text-wrap: balance;
+}
+
+.icone-feedback {
+  display: grid;
+  flex: 0 0 auto;
+  place-items: center;
+  inline-size: 2.25rem;
+  block-size: 2.25rem;
+  border-radius: 8px;
+  background: #d8ecf9;
+  color: #14516f;
+}
+
+.texto-feedback {
+  display: grid;
+  gap: 0.5rem;
+  max-inline-size: 68ch;
+  font-size: 1rem;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
 }
 
 .dica-palavra {
@@ -287,21 +471,32 @@ function mostrarSnackbar(mensagem, cor = 'info') {
 .estado-dica {
   font-size: 0.875rem;
 }
-.border-b {
-  border-bottom: 1px solid #e0e0e0;
+.resumo-resultado {
+  padding: clamp(1rem, 3vw, 1.5rem);
+  border: 1px solid #abbfd2;
+  border-radius: 16px;
+  background: #fff;
 }
 
-.titulo-resultado,
-.resumo-resultado {
-  padding: clamp(1rem, 3vw, 2rem);
+.cabecalho-resultado {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1rem;
+  margin-bottom: 1rem;
 }
 
 .titulo-resultado {
-  white-space: normal;
+  font-size: clamp(1.25rem, 3vw, 1.75rem);
+  line-height: 1.2;
+  font-weight: 700;
 }
 
 .seletor-tentativa {
-  max-width: 30rem;
+  flex: 1 1 16rem;
+  min-inline-size: 0;
+  max-inline-size: 20rem;
 }
 
 .tentativa-selecionada {
@@ -326,15 +521,16 @@ function mostrarSnackbar(mensagem, cor = 'info') {
   --azul: rgb(var(--v-theme-accent));
   --marinho: rgb(var(--v-theme-primary));
   --ouro: rgb(var(--v-theme-warning));
+  --fundo-estrelas: #eef6fc;
   --estrela-forma: polygon(50% 0%, 66% 33%, 100% 38%, 75% 63%, 81% 98%, 50% 81%, 19% 98%, 25% 63%, 0% 38%, 34% 33%);
   position: relative;
   isolation: isolate;
   overflow: hidden;
-  border-radius: 18px;
-  padding: clamp(1.35rem, 3vw, 2.2rem) clamp(0.85rem, 4vw, 2rem);
+  border-radius: 12px;
+  padding: clamp(0.75rem, 2vw, 1.25rem) 0.75rem;
   text-align: center;
   color: var(--marinho);
-  background: radial-gradient(ellipse at center, #f8fcff, color-mix(in srgb, var(--azul) 16%, white));
+  background: var(--fundo-estrelas);
 }
 
 @supports (clip-path: shape(from 0 0, line to 100% 100%, close)) {
@@ -352,41 +548,22 @@ function mostrarSnackbar(mensagem, cor = 'info') {
   }
 }
 
-.painel-estrelas::before,
-.painel-estrelas::after {
-  content: '';
-  position: absolute;
-  z-index: -1;
-  bottom: 0;
-  width: min(26%, 220px);
-  height: clamp(28px, 5vw, 54px);
-  background:
-    radial-gradient(ellipse at 29% 139%, #e0f1fb 52%, transparent 53%),
-    radial-gradient(ellipse at 57% 120%, #d7ebfa 49%, transparent 50%),
-    radial-gradient(ellipse at 0 100%, #cde7f8 57%, transparent 58%);
-}
-
-.painel-estrelas::before { left: 0; }
-.painel-estrelas::after { right: 0; transform: scaleX(-1); }
-
 .incentivo-resultado {
-  max-width: 29ch;
+  max-width: 36ch;
   margin: 0 auto;
-  font-family: 'Trebuchet MS', sans-serif;
-  font-size: clamp(1.2rem, 3vw, 2.55rem);
-  font-weight: 800;
-  line-height: 1.12;
-  letter-spacing: -0.025em;
+  font-size: clamp(1.125rem, 2.5vw, 1.625rem);
+  font-weight: 700;
+  line-height: 1.25;
   text-wrap: balance;
 }
 
 .estrelas-nota {
-  --estrela-tamanho: clamp(50px, 15vw, 120px);
+  --estrela-tamanho: clamp(44px, 12vw, 68px);
   display: flex;
   justify-content: center;
   align-items: end;
-  gap: clamp(4px, 1.2vw, 12px);
-  margin: clamp(0.9rem, 2vw, 1.4rem) 0;
+  gap: 0.5rem;
+  margin: 0.75rem 0;
 }
 
 .estrela-nota {
@@ -413,53 +590,48 @@ function mostrarSnackbar(mensagem, cor = 'info') {
 
 .estrela-nota::after {
   inset: 7%;
-  background: #edf7fd;
-}
-
-.estrela-preenchida {
-  filter: drop-shadow(0 5px 6px color-mix(in srgb, var(--ouro) 34%, transparent));
+  background: var(--fundo-estrelas);
 }
 
 .estrela-preenchida::before {
-  background: linear-gradient(145deg, #fff5cb, var(--ouro) 52%,
-    color-mix(in srgb, var(--ouro) 72%, var(--marinho)));
+  background: #925309;
 }
 
 .estrela-preenchida::after {
-  inset: 4% 4% 7%;
-  background: radial-gradient(ellipse at 34% 28%, #fff5b8, transparent 48%),
-    linear-gradient(145deg, #fff0a0 12%, color-mix(in srgb, var(--ouro) 48%, #ffed83) 46%, var(--ouro) 91%);
+  inset: 5%;
+  background: #ffcb61;
 }
 
 .progresso-resultado {
-  font-size: clamp(1.05rem, 2vw, 1.6rem);
-  font-weight: 800;
+  font-size: clamp(1rem, 2vw, 1.25rem);
+  font-weight: 700;
   line-height: 1.2;
 }
 
 .proximo-objetivo {
-  margin-top: 0.35rem;
-  font-size: clamp(0.875rem, 1.5vw, 1.1rem);
+  margin-top: 0.25rem;
+  font-size: 1rem;
   line-height: 1.4;
 }
 
 .metricas-resultado {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 0.35rem;
-  margin-top: clamp(1rem, 2vw, 1.65rem);
+  gap: 0.25rem;
+  margin: 0.75rem auto 0;
+  max-inline-size: 27rem;
   text-align: center;
 }
 
 .metricas-resultado dt {
   color: rgb(var(--v-theme-primary));
-  font-size: clamp(0.875rem, 1.5vw, 1.05rem);
+  font-size: 1rem;
 }
 
 .metricas-resultado dd {
-  font-size: clamp(1.3rem, 3vw, 2.4rem);
+  font-size: clamp(1.125rem, 2.8vw, 1.625rem);
   line-height: 1.15;
-  font-weight: 800;
+  font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
 
