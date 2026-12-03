@@ -37,3 +37,25 @@ Arquivos principais: `src/views/ResultadoAluno.vue`, `src/views/RealizarDitado.v
 - A API agora inclui `ditadoId` no resultado do aluno para abrir o seletor até em links que contêm apenas o ID da tentativa. A lista e o detalhe aplicam o mesmo escopo de acesso, incluindo as tentativas legadas acessíveis.
 - O build e o E2E do resultado passaram no preview isolado, com troca de nota e respostas entre tentativas, retorno pelo histórico do navegador e preservação da celebração na nova tentativa perfeita.
 - A revisão cobriu zero acertos com três contornos vazios e o mesmo texto de incentivo da faixa abaixo de 40%. O teste também verifica que o menu mostra as estrelas da opção e omite a data, mesmo quando ela chega pela API.
+
+## Cartões por palavra
+
+Em 01/12/2026, os dois protótipos aprovados foram aplicados em `ResultadoAluno.vue`. No acerto, um visto verde acompanha as duas palavras sublinhadas. Na revisão, o cartão sublinha só os trechos diferentes, mantém o nome do erro quando confirmado e separa as dicas do professor e da IA. Os cartões usam os campos existentes da API e a confirmação visual também aparece em texto.
+
+O build do frontend e `resultados-cartao-aluno.e2e.js` passaram no preview local em 5315. O roteiro verifica os dois cartões, o sublinhado e a leitura das palavras completas, além de testar a largura dos cartões em 320 px.
+
+## Página de resultado
+
+A revisão aprovada usa a linguagem visual de um caderno. O cabeçalho identifica o resultado do ditado. O resumo reúne a tentativa, as estrelas e as métricas, com a nota em formato brasileiro. A lista mantém os dois cartões aprovados, sem a caixa externa. O sublinhado continua mostrando o trecho que mudou na palavra. O feedback geral e a ação de voltar mantêm a ordem e os campos existentes.
+
+O botão **Voltar** no topo de `ResultadoAluno.vue` leva a **Meus Ditados**, inclusive enquanto o resultado carrega. O roteiro focal verifica que o botão fica visível ao abrir o resultado e retorna a `/aluno`.
+
+O roteiro focal verifica o seletor, as notas decimais, as faixas de estrelas, os cartões e a largura do título em 320 px. A tentativa 58 foi conferida no navegador em 320, 390 e 1280 px.
+
+## Meus Ditados
+
+A página `/aluno` destaca o próximo ditado disponível com a sequência **Ouça, Escreva e Revise**. Os filtros **Todos**, **Para fazer** e **Já fiz** atualizam a lista e a contagem. A seleção pode ser feita por toque ou teclado e é imediata quando o dispositivo pede movimento reduzido.
+
+Nos cartões de **Meus Ditados**, o botão **Tentar novamente** usa o mesmo contorno de **Começar ditado**. O teste focal verifica a borda e a navegação para a sessão.
+
+O build e o E2E focal passaram no preview npm da porta 5315. A página autenticada foi conferida em 320, 390 e 1280 px, sem rolagem horizontal.
