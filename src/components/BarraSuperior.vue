@@ -9,7 +9,7 @@
       {{ tituloPagina }}
     </v-toolbar-title>
 
-    <v-spacer></v-spacer>
+    <v-spacer v-if="route.name !== 'ResultadoAluno'"></v-spacer>
   </v-app-bar>
 </template>
 
@@ -31,6 +31,7 @@ const tituloPagina = computed(() => {
     'Ditados': 'Ditados',
     'Turmas': 'Turmas',
     'MinhasTurmas': 'Minhas Turmas',
+    'ResultadoAluno': 'Resultado do ditado',
     'RelatoriosProfessor': 'Relatórios',
     'CadastroDitado': 'Cadastro de Ditado'
   }

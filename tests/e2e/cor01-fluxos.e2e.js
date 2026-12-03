@@ -148,7 +148,7 @@ async function run() {
     await student.waitForURL(url => url.pathname === '/resultado-aluno');
     await student.getByText('A escrita ficou diferente', { exact: true }).first().waitFor();
     await student.getByRole('button', { name: 'Voltar para Meus Ditados' }).click();
-    await student.getByRole('button', { name: 'Resultados', exact: true }).click();
+    await student.getByRole('button', { name: 'Ver resultados', exact: true }).click();
     await student.waitForURL(url => url.searchParams.get('tentativa') === String(resultado.respostaDitadoId));
     console.log('PASS cadastro após atribuição, primeiro PIN, submissão e resultado pela tela com duas classificações.');
 

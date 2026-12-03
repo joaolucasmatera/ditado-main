@@ -5,12 +5,17 @@
       <v-container class="d-flex align-center justify-space-between">
         <div class="d-flex align-center">
           <v-icon size="24" class="mr-2">mdi-headphones</v-icon>
-          <span class="text-h6 font-weight-bold">Sessão de Ditado • Aluno</span>
+          <span class="text-h6 font-weight-bold"><span class="d-none d-sm-inline">Sessão de </span>Ditado<span class="d-none d-sm-inline"> • Aluno</span></span>
         </div>
 
-        <v-btn variant="text" prepend-icon="mdi-exit-to-app" color="error" class="text-none" @click="sairDitado">
-          Sair
-        </v-btn>
+        <div class="d-flex">
+          <v-btn variant="text" prepend-icon="mdi-arrow-left" class="text-none" :disabled="submetendo" @click="voltarParaDitados">
+            Voltar
+          </v-btn>
+          <v-btn variant="text" prepend-icon="mdi-exit-to-app" color="error" class="text-none" @click="sairDitado">
+            Sair
+          </v-btn>
+        </div>
       </v-container>
     </v-app-bar>
 
@@ -457,6 +462,14 @@ async function submeterRespostas() {
 
 function sairDitado() {
   dialogSair.value = true
+}
+
+function voltarParaDitados() {
+  if (Object.values(respostas.value).some(resposta => resposta?.trim())) {
+    sairDitado()
+  } else {
+    confirmarSaida()
+  }
 }
 
 function confirmarSaida() {
