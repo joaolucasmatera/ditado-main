@@ -143,38 +143,6 @@
               hide-details
             />
           </v-col>
-          <v-col cols="12" md="6">
-            <v-select
-              v-model="filtroCategoria"
-              :items="categorias"
-              item-title="nome"
-              item-value="id"
-              placeholder="Filtrar por categorias"
-              variant="outlined"
-              density="comfortable"
-              multiple
-              chips
-              clearable
-              @update:model-value="filtrarDitados"
-              hide-details
-            />
-          </v-col>
-        </v-row>
-        <v-row v-if="filtroCategoria.length > 0" class="mt-2">
-          <v-col cols="12">
-            <div class="d-flex gap-2 align-center flex-wrap">
-              <span class="text-caption text-grey-darken-1">Categorias selecionadas:</span>
-              <v-chip
-                v-for="catId in filtroCategoria"
-                :key="catId"
-                size="small"
-                closable
-                @click:close="removerFiltroCategoria(catId)"
-              >
-                {{ getNomeCategoriaById(catId) }}
-              </v-chip>
-            </div>
-          </v-col>
         </v-row>
       </v-card-text>
     </v-card>
@@ -203,25 +171,16 @@
           <div class="font-weight-bold">{{ item.titulo }}</div>
         </template>
 
+        <template v-slot:item.nivelVisibilidade="{ item }">
+          <v-chip :color="corPrivacidade(item.nivelVisibilidade)" size="small" variant="tonal">
+            {{ rotuloPrivacidade(item.nivelVisibilidade) }}
+          </v-chip>
+        </template>
+
         <template v-slot:item.descricao="{ item }">
           <div class="text-truncate" style="max-width: 300px; white-space: normal;">
             {{ item.descricao || '-' }}
           </div>
-        </template>
-
-        <template v-slot:item.categorias="{ item }">
-          <div v-if="item.categorias && item.categorias.length > 0" class="d-flex gap-1 flex-wrap">
-            <v-chip
-              v-for="categoria in item.categorias"
-              :key="categoria.id"
-              size="small"
-              variant="outlined"
-              color="secondary"
-            >
-              {{ categoria.nome }}
-            </v-chip>
-          </div>
-          <span v-else class="text-grey-darken-1">-</span>
         </template>
 
         <template v-slot:item.palavrasOmitidas="{ item }">
@@ -261,13 +220,28 @@
               @click="abrirDialogAtribuirTurma(item)"
             />
             <v-btn
-              icon="mdi-delete"
+              icon="mdi-pencil"
               size="small"
               variant="text"
-              color="error"
-              :disabled="!podeDelete(item)"
-              @click="deletarDitado(item)"
+              color="info"
+              title="Editar ditado"
+              :to="`/cadastro-ditado/${item.id}`"
+              @click.stop
             />
+            <v-tooltip :text="podeDelete(item) ? 'Excluir ditado' : 'Você só pode excluir ditados criados por você.'" location="top">
+              <template #activator="{ props }">
+                <span v-bind="props">
+                  <v-btn
+                    icon="mdi-delete"
+                    size="small"
+                    variant="text"
+                    color="error"
+                    :disabled="!podeDelete(item)"
+                    @click="deletarDitado(item)"
+                  />
+                </span>
+              </template>
+            </v-tooltip>
           </div>
         </template>
 
@@ -317,9 +291,6 @@
         
         <v-card-text class="pa-6">
           <h2 class="text-h5 font-weight-bold mb-2">{{ ditadoDetalhes.titulo }}</h2>
-          <v-chip class="mb-4" size="small" v-if="ditadoDetalhes.categorias && ditadoDetalhes.categorias.length">
-             {{ ditadoDetalhes.categorias.map(c => c.nome).join(', ') }}
-          </v-chip>
 
           <p v-if="ditadoDetalhes.descricao" class="text-body-2 mb-4 text-grey-darken-2">
             {{ ditadoDetalhes.descricao }}
@@ -385,6 +356,7 @@
             variant="outlined"
             density="comfortable"
             hide-details
+            :disabled="atribuindoTurma"
             class="mb-4"
           />
 
@@ -395,10 +367,18 @@
             variant="outlined"
             density="comfortable"
             hide-details
+            :disabled="atribuindoTurma"
           />
+          <v-alert v-if="publicarNaAtribuicao" type="info" variant="tonal" class="mt-4">
+            Este ditado ainda não foi publicado. Ao confirmar, ele será publicado somente para a turma selecionada e atribuído a ela.
+          </v-alert>
+          <v-alert v-else-if="ditadoSelecionado && !ditadoSelecionado.nivelVisibilidade" type="warning" variant="tonal" class="mt-4">
+            Peça ao autor para publicar este ditado antes da atribuição.
+          </v-alert>
+          <v-alert v-if="erroAtribuicao" type="error" variant="tonal" class="mt-4">{{ erroAtribuicao }}</v-alert>
         </v-card-text>
         <v-card-actions class="pa-4 bg-grey-lighten-5">
-          <v-btn variant="text" @click="fecharDialogAtribuirTurma">
+          <v-btn variant="text" :disabled="atribuindoTurma" @click="fecharDialogAtribuirTurma">
             Cancelar
           </v-btn>
           <v-spacer></v-spacer>
@@ -406,10 +386,10 @@
             color="primary"
             variant="flat"
             :loading="atribuindoTurma"
-            :disabled="!turmaParaAtribuir"
+            :disabled="!turmaParaAtribuir || (!ditadoSelecionado?.nivelVisibilidade && !publicarNaAtribuicao)"
             @click="confirmarAtribuicaoTurma"
           >
-            Confirmar Atribuição
+            {{ publicarNaAtribuicao ? 'Publicar para esta turma e atribuir' : 'Confirmar atribuição' }}
           </v-btn>
         </v-card-actions>
       </v-card>
@@ -460,8 +440,8 @@ import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { ditadoService } from '@/services/ditadoService'
-import { categoriaService } from '@/services/categoriaService'
 import { turmaService } from '@/services/turmaService'
+import { usuarioService } from '@/services/usuarioService'
 
 const router = useRouter()
 const authStore = useAuthStore()
@@ -473,7 +453,6 @@ const ditados = ref([])
 const ditadosFiltrados = ref([])
 const carregando = ref(false)
 const pesquisa = ref('')
-const filtroCategoria = ref([])
 const ditadoSelecionado = ref(null)
 const dialogDelete = ref(false)
 const deletando = ref(false)
@@ -487,12 +466,14 @@ const ditadosAtribuidos = ref([])
 const carregandoAtribuidos = ref(false)
 
 // Auxiliares
-const categorias = ref([])
 const turmas = ref([])
 const dialogAtribuirTurma = ref(false)
 const turmaParaAtribuir = ref(null)
 const dataLimiteAtribuicao = ref('')
 const atribuindoTurma = ref(false)
+const erroAtribuicao = ref('')
+const publicarNaAtribuicao = computed(() => !!ditadoSelecionado.value?.autorId &&
+  ditadoSelecionado.value.autorId === authStore.usuario?.id && !ditadoSelecionado.value.nivelVisibilidade)
 const mostrarAtribuir = ref(true)
 
 const snackbar = ref({
@@ -506,7 +487,7 @@ const snackbar = ref({
 const headers = [
   { title: 'Título', key: 'titulo', sortable: true },
   { title: 'Descrição', key: 'descricao' },
-  { title: 'Categorias', key: 'categorias' },
+  { title: 'Privacidade', key: 'nivelVisibilidade', sortable: false },
   { title: 'Palavras Omitidas', key: 'palavrasOmitidas', align: 'center' },
   { title: 'Data de Criação', key: 'dataCriacao', sortable: true },
   { title: 'Ações', key: 'acoes', align: 'center', sortable: false }
@@ -529,20 +510,11 @@ onMounted(async () => {
   await Promise.all([
     carregarDitados(), 
     carregarDitadosAtribuidos(),
-    carregarCategorias(), 
     carregarTurmas()
   ])
 })
 
 // --- CARREGAMENTO DE DADOS ---
-
-async function carregarCategorias() {
-  try {
-    categorias.value = await categoriaService.listarTodas()
-  } catch (erro) {
-    console.error('Erro ao carregar categorias:', erro)
-  }
-}
 
 async function carregarDitados() {
   carregando.value = true
@@ -666,15 +638,6 @@ function filtrarDitados() {
     )
   }
 
-  if (filtroCategoria.value.length > 0) {
-    resultado = resultado.filter(ditado =>
-      ditado.categorias &&
-      filtroCategoria.value.every(catId => 
-        ditado.categorias.some(cat => cat.id === catId)
-      )
-    )
-  }
-
   resultado.sort((a, b) => new Date(b.dataCriacao) - new Date(a.dataCriacao))
   ditadosFiltrados.value = resultado
 }
@@ -716,14 +679,16 @@ function formatarData(data) {
   })
 }
 
-function getNomeCategoriaById(categoriaId) {
-  const categoria = categorias.value.find(c => c.id === categoriaId)
-  return categoria ? categoria.nome : 'Desconhecida'
+function rotuloPrivacidade(nivel) {
+  return {
+    PublicoGeral: 'Público geral',
+    Instituicao: 'Instituição',
+    Turmas: 'Turmas'
+  }[nivel] || 'Não publicado'
 }
 
-function removerFiltroCategoria(categoriaId) {
-  filtroCategoria.value = filtroCategoria.value.filter(id => id !== categoriaId)
-  filtrarDitados()
+function corPrivacidade(nivel) {
+  return { PublicoGeral: 'success', Instituicao: 'primary', Turmas: 'deep-purple' }[nivel] || 'grey'
 }
 
 function calcularPalavrasOmitidas(ditado) {
@@ -763,9 +728,10 @@ function verResultadosTurma(item) {
 // --- DIALOGS E FEEDBACK ---
 
 function abrirDialogAtribuirTurma(ditado) {
-  ditadoSelecionado.value = ditado
+  ditadoSelecionado.value = ditados.value.find(item => item.id === ditado.id) ?? ditado
   turmaParaAtribuir.value = null
   dataLimiteAtribuicao.value = ''
+  erroAtribuicao.value = ''
   dialogAtribuirTurma.value = true
 }
 
@@ -777,10 +743,13 @@ function fecharDialogAtribuirTurma() {
 }
 
 async function confirmarAtribuicaoTurma() {
-  if (!ditadoSelecionado.value || !turmaParaAtribuir.value) {
-    mostrarSnackbar('Selecione um ditado e uma turma', 'warning')
-    return
-  }
+  if (atribuindoTurma.value || !ditadoSelecionado.value || !turmaParaAtribuir.value ||
+      (!ditadoSelecionado.value.nivelVisibilidade && !publicarNaAtribuicao.value)) return
+
+  const ditadoId = ditadoSelecionado.value.id
+  const turmaId = turmaParaAtribuir.value
+  erroAtribuicao.value = ''
+  let publicado = false
 
   atribuindoTurma.value = true
   try {
@@ -789,32 +758,33 @@ async function confirmarAtribuicaoTurma() {
       dataLimite = new Date(dataLimiteAtribuicao.value).toISOString()
     }
     
-    await turmaService.atribuirDitado(turmaParaAtribuir.value, ditadoSelecionado.value.id, dataLimite)
+    if (publicarNaAtribuicao.value) {
+      const [contextos, biblioteca] = await Promise.all([
+        usuarioService.listarContextosEscolares(),
+        ditadoService.listarTodos()
+      ])
+      const atual = biblioteca.find(item => item.id === ditadoId)
+      if (!atual || atual.autorId !== authStore.usuario?.id) {
+        throw new Error('Somente o autor pode publicar este ditado a partir deste diálogo.')
+      }
+      if (!atual.nivelVisibilidade) {
+        if (contextos.length !== 1 || !contextos[0].escolaId) {
+          throw new Error('Não foi possível identificar a escola para publicar o ditado.')
+        }
+        await ditadoService.publicarParaTurma(ditadoId, contextos[0].escolaId, turmaId)
+        atual.nivelVisibilidade = 'Turmas'
+        publicado = true
+      }
+      ditadoSelecionado.value.nivelVisibilidade = atual.nivelVisibilidade
+    }
+    await turmaService.atribuirDitado(turmaId, ditadoId, dataLimite)
     await carregarDitadosAtribuidos()
     
     mostrarSnackbar(`Ditado atribuído à turma com sucesso`, 'success')
     fecharDialogAtribuirTurma()
   } catch (erro) {
-    console.error('Erro ao atribuir ditado à turma:', erro)
-    
-    // Tratamento específico para erro 400 (ditado já atribuído)
-    if (erro.response?.status === 400) {
-      const mensagemErro = erro.message || erro.response?.data?.mensagem || erro.response?.data?.title || erro.response?.data?.message
-      
-      // Verifica se é erro de ditado já atribuído
-      if (mensagemErro && (
-        mensagemErro.toLowerCase().includes('já') || 
-        mensagemErro.toLowerCase().includes('atribuído') ||
-        mensagemErro.toLowerCase().includes('atribuido')
-      )) {
-        mostrarSnackbar('Este ditado já está atribuído a esta turma', 'warning')
-      } else {
-        mostrarSnackbar(mensagemErro || 'Este ditado já está atribuído a esta turma', 'warning')
-      }
-    } else {
-      const mensagemErro = erro.response?.data?.mensagem || erro.response?.data?.detail || erro.response?.data?.title || erro.response?.data?.message || 'Erro ao atribuir ditado à turma'
-      mostrarSnackbar(mensagemErro, 'error')
-    }
+    const mensagem = erro.response?.data?.mensagem || erro.message || 'Erro ao atribuir ditado à turma.'
+    erroAtribuicao.value = publicado ? `O ditado foi publicado para a turma. A atribuição falhou: ${mensagem}` : mensagem
   } finally {
     atribuindoTurma.value = false
   }

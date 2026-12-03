@@ -18,7 +18,7 @@ export const alunoService = {
       const meusDitados = await this.listarMeusDitados()
       // Filtra apenas ditados que foram atribuídos à turma especificada
       return meusDitados.filter(ditado =>
-        ditado.turmas?.some(turma => turma.turmaId === turmaId)
+        ditado.turmas?.some(turma => Number(turma.turmaId ?? turma.id) === Number(turmaId))
       )
     } catch (erro) {
       console.error('Erro ao listar ditados da turma:', erro.response?.data || erro)

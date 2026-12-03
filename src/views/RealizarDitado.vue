@@ -5,13 +5,13 @@
       <v-container class="d-flex align-center justify-space-between">
         <div class="d-flex align-center">
           <v-icon size="24" class="mr-2">mdi-headphones</v-icon>
-          <span class="text-h6 font-weight-bold">Sessão de Ditado • Aluno</span>
+          <span class="text-h6 font-weight-bold"><span class="d-none d-sm-inline">Sessão de </span>Ditado<span class="d-none d-sm-inline"> • Aluno</span></span>
         </div>
 
-        <div class="d-flex align-center gap-4">
-          <v-btn variant="text" class="text-none">Perfis</v-btn>
-          <v-btn variant="text" class="text-none">Sessões</v-btn>
-          <v-btn variant="text" class="text-none">Resultados</v-btn>
+        <div class="d-flex">
+          <v-btn variant="text" prepend-icon="mdi-arrow-left" class="text-none" :disabled="submetendo" @click="voltarParaDitados">
+            Voltar
+          </v-btn>
           <v-btn variant="text" prepend-icon="mdi-exit-to-app" color="error" class="text-none" @click="sairDitado">
             Sair
           </v-btn>
@@ -43,10 +43,6 @@
                 </v-avatar>
                 {{ authStore.usuario?.nome?.split(' ')[0] }} • {{ turma || '-' }}
               </v-chip>
-              <v-chip color="info" size="default" variant="flat">
-                <v-icon start>mdi-clock-outline</v-icon>
-                Tempo estimado {{ tempoEstimado || '5-7' }} min
-              </v-chip>
             </div>
           </div>
           <p class="text-body-1 text-grey-darken-1 mb-0">
@@ -55,38 +51,54 @@
         </v-card-text>
       </v-card>
 
-      <!-- Área de Áudio e Controles -->
-      <v-card class="mb-6" elevation="1">
-        <v-card-text class="pa-6">
-          <div class="d-flex flex-column gap-4">
-            <div class="d-flex align-center">
-              <v-icon size="32" color="primary" class="mr-3">mdi-volume-high</v-icon>
-              <span class="text-h6 font-weight-bold">Ouça o ditado atual</span>
-            </div>
+      <v-card class="mb-6" color="white" elevation="1">
+        <v-card-text class="pa-4">
+          <h2 class="text-subtitle-1 font-weight-bold mb-2">Ouça o ditado</h2>
+          <div class="controles-audio">
+            <v-btn color="primary" variant="flat" class="acao-audio text-none"
+              :prepend-icon="audioTocando ? 'mdi-pause' : 'mdi-play'" :aria-label="rotuloAudio"
+              :disabled="!audioBase64" @click="alternarAudio">
+              {{ rotuloAudio }}
+            </v-btn>
 
-            <!-- Player de áudio com controles completos -->
-            <div class="audio-player-container">
-              <div class="d-flex align-center gap-3 mb-3">
-                <v-btn :color="!audioTocando ? 'primary' : 'grey'" :variant="!audioTocando ? 'flat' : 'outlined'"
-                  icon="mdi-play" size="large" @click="tocarAudio" :disabled="!audioBase64 || audioTocando" />
-                <v-btn color="warning" variant="flat" icon="mdi-pause" size="large" @click="pausarAudio"
-                  :disabled="!audioBase64 || !audioTocando" />
-
-                <div class="flex-grow-1">
-                  <v-slider v-model="progressoAudio" :max="100" :step="0.1" color="primary" track-color="grey-lighten-2"
-                    thumb-label hide-details @update:model-value="buscarPosicaoAudio" :disabled="!audioBase64">
-                    <template v-slot:thumb-label="{ modelValue }">
-                      {{ formatarTempo((modelValue / 100) * duracaoTotal) }}
-                    </template>
-                  </v-slider>
-                  <div class="d-flex justify-space-between text-caption text-grey mt-1">
-                    <span>{{ formatarTempo(tempoAtual) }}</span>
-                    <span>{{ formatarTempo(duracaoTotal) }}</span>
-                  </div>
+            <v-menu v-model="menuVelocidade" location="bottom end" :offset="8"
+              :close-on-content-click="false" transition="velocidade-popover">
+              <template #activator="{ props }">
+                <v-btn v-bind="props" variant="outlined" class="botao-velocidade text-none"
+                  aria-haspopup="dialog" :disabled="!audioBase64">
+                  Velocidade · {{ formatarVelocidade(velocidadeAudio) }}
+                </v-btn>
+              </template>
+              <v-card class="ajuste-velocidade pa-4" elevation="6" role="dialog" aria-label="Velocidade do áudio">
+                <strong class="valor-velocidade d-block text-center text-h6">{{ formatarVelocidade(velocidadeSelecionada) }}</strong>
+                <input ref="seletorVelocidade" v-model.number="velocidadeSelecionada" type="range" min="75" max="125" step="5"
+                  class="faixa-audio" aria-label="Velocidade do áudio"
+                  :aria-valuetext="formatarVelocidade(velocidadeSelecionada)" @change="aplicarVelocidade">
+                <div class="legendas-velocidade text-caption">
+                  <span>Mais devagar</span>
+                  <span>1×</span>
+                  <span>Mais rápido</span>
                 </div>
-              </div>
+              </v-card>
+            </v-menu>
+
+            <div class="posicao-audio">
+              <span class="text-caption" aria-hidden="true">{{ formatarTempo(tempoAtual) }}</span>
+              <input type="range" class="faixa-audio" aria-label="Posição do áudio"
+                min="0" :max="duracaoTotal || 1" step="any" :value="tempoAtual"
+                :aria-valuetext="`${formatarTempo(tempoAtual)} de ${formatarTempo(duracaoTotal)}`"
+                :disabled="!duracaoTotal || falhaAudio"
+                @input="buscarPosicaoAudio($event.currentTarget.valueAsNumber)"
+                @keydown.left.prevent="buscarPosicaoAudio(tempoAtual - 1)"
+                @keydown.down.prevent="buscarPosicaoAudio(tempoAtual - 1)"
+                @keydown.right.prevent="buscarPosicaoAudio(tempoAtual + 1)"
+                @keydown.up.prevent="buscarPosicaoAudio(tempoAtual + 1)">
+              <span class="text-caption" aria-hidden="true">{{ formatarTempo(duracaoTotal) }}</span>
             </div>
           </div>
+          <p v-if="!audioBase64" class="text-body-2 mt-2 mb-0">O áudio deste ditado não está disponível.</p>
+          <p v-else-if="falhaAudio" role="alert" class="text-body-2 text-error mt-2 mb-0">Não foi possível tocar o áudio.</p>
+          <p v-else-if="carregandoAudio" role="status" class="text-body-2 mt-2 mb-0">Carregando áudio…</p>
         </v-card-text>
       </v-card>
 
@@ -140,12 +152,11 @@
       </v-card>
     </v-container>
 
-    <!-- Áudio oculto -->
-    <audio ref="audioPlayer" style="display: none" controls>
-      <source v-if="audioBase64" :src="audioBase64" type="audio/mpeg">
-      <source v-if="audioBase64" :src="audioBase64" type="audio/wav">
-      <source v-if="audioBase64" :src="audioBase64" type="audio/webm">
-    </audio>
+    <audio ref="audioPlayer" :src="audioBase64 || undefined" hidden preload="metadata"
+      :defaultPlaybackRate.prop="velocidadeAudio / 100" :playbackRate.prop="velocidadeAudio / 100"
+      @play="inicioAudio" @playing="limparEsperaAudio" @waiting="aguardarAudio"
+      @pause="pausarIndicadoresAudio" @error="registrarFalhaAudio"
+      @durationchange="atualizarProgressoAudio" @timeupdate="atualizarProgressoAudio" @ended="finalizarAudio" />
 
     <!-- Snackbar -->
     <v-snackbar v-model="snackbar.show" :color="snackbar.color" :timeout="3000">
@@ -179,10 +190,11 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted, onUnmounted } from 'vue'
+import { ref, computed, nextTick, watch, onMounted, onBeforeUnmount } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { ditadoService } from '@/services/ditadoService'
+import { marcarTentativaPerfeita } from '@/utils/comemoracaoResultado'
 
 const router = useRouter()
 const route = useRoute()
@@ -196,14 +208,28 @@ const carregando = ref(false)
 const submetendo = ref(false)
 const audioBase64 = ref(null)
 const audioTocando = ref(false)
-const progressoAudio = ref(0)
+const audioFinalizado = ref(false)
+const falhaAudio = ref(false)
+const carregandoAudio = ref(false)
+const menuVelocidade = ref(false)
+const seletorVelocidade = ref(null)
+const velocidadeAudio = ref(100)
+const velocidadeSelecionada = ref(100)
+const numeroVelocidade = new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 2 })
+const atrasoCarregamentoAudio = 300
+let timerAudio = null
+
+const rotuloAudio = computed(() => {
+  if (falhaAudio.value) return 'Tentar de novo'
+  if (audioTocando.value) return 'Pausar'
+  return audioFinalizado.value ? 'Ouvir de novo' : 'Ouvir'
+})
 const tempoAtual = ref(0)
 const duracaoTotal = ref(0)
 const dialogSair = ref(false)
 
 // Campos opcionais (ainda não implementados no backend)
 const turma = ref('')
-const tempoEstimado = ref('')
 
 const snackbar = ref({
   show: false,
@@ -233,31 +259,17 @@ const numeroDasLacunas = computed(() => {
   return mapa
 })
 
-onMounted(() => {
-  carregarDitado()
-
-  // Event listeners para o player de áudio
-  if (audioPlayer.value) {
-    audioPlayer.value.addEventListener('timeupdate', atualizarProgressoAudio)
-    audioPlayer.value.addEventListener('ended', () => {
-      audioTocando.value = false
-      progressoAudio.value = 0
-      tempoAtual.value = 0
-      mostrarSnackbar('Áudio finalizado', 'success')
-    })
-    audioPlayer.value.addEventListener('loadedmetadata', () => {
-      duracaoTotal.value = audioPlayer.value.duration
-    })
-  }
+watch(menuVelocidade, async aberto => {
+  if (!aberto) return
+  velocidadeSelecionada.value = velocidadeAudio.value
+  await nextTick()
+  seletorVelocidade.value?.focus()
 })
 
-onUnmounted(() => {
-  // Limpar event listeners e parar áudio
-  if (audioPlayer.value) {
-    audioPlayer.value.removeEventListener('timeupdate', atualizarProgressoAudio)
-    audioPlayer.value.pause()
-    audioPlayer.value.currentTime = 0
-  }
+onMounted(carregarDitado)
+onBeforeUnmount(() => {
+  limparEsperaAudio()
+  audioPlayer.value?.pause()
 })
 
 async function carregarDitado() {
@@ -295,40 +307,73 @@ async function carregarDitado() {
   }
 }
 
-function tocarAudio() {
-  if (audioPlayer.value && audioBase64.value) {
-    audioPlayer.value.load()
-    audioPlayer.value.play()
-      .then(() => {
-        audioTocando.value = true
-        mostrarSnackbar('Áudio iniciado', 'info')
-      })
-      .catch(erro => {
-        console.error('Erro ao tocar áudio:', erro)
-        mostrarSnackbar('Erro ao reproduzir áudio. Verifique se o formato é válido.', 'error')
-      })
-  } else {
-    mostrarSnackbar('Áudio não disponível', 'error')
+function formatarVelocidade(valor) {
+  return `${numeroVelocidade.format(valor / 100)}×`
+}
+
+function aplicarVelocidade() {
+  velocidadeAudio.value = velocidadeSelecionada.value
+}
+
+function aguardarAudio() {
+  if (!audioTocando.value || timerAudio !== null || carregandoAudio.value) return
+  timerAudio = setTimeout(() => {
+    timerAudio = null
+    carregandoAudio.value = true
+  }, atrasoCarregamentoAudio)
+}
+
+function limparEsperaAudio() {
+  clearTimeout(timerAudio)
+  timerAudio = null
+  carregandoAudio.value = false
+}
+
+function inicioAudio() {
+  audioTocando.value = true
+  aguardarAudio()
+}
+
+function pausarIndicadoresAudio() {
+  audioTocando.value = false
+  limparEsperaAudio()
+}
+
+function registrarFalhaAudio() {
+  pausarIndicadoresAudio()
+  falhaAudio.value = Boolean(audioBase64.value)
+}
+
+async function alternarAudio() {
+  const audio = audioPlayer.value
+  if (!audio || !audioBase64.value) return
+
+  if (falhaAudio.value) {
+    falhaAudio.value = false
+    audio.load()
+  } else if (!audio.paused) {
+    audio.pause()
+    pausarIndicadoresAudio()
+    return
+  }
+  if (audioFinalizado.value) {
+    audioFinalizado.value = false
+    audio.currentTime = 0
+  }
+
+  try {
+    const reproducao = audio.play()
+    if (!audio.paused) inicioAudio()
+    await reproducao
+  } catch (erro) {
+    if (erro.name !== 'AbortError') registrarFalhaAudio()
   }
 }
 
-function pausarAudio() {
-  if (audioPlayer.value) {
-    audioPlayer.value.pause()
-    audioTocando.value = false
-    mostrarSnackbar('Áudio pausado', 'info')
-  }
-}
-
-function pararAudio() {
-  if (audioPlayer.value) {
-    audioPlayer.value.pause()
-    audioPlayer.value.currentTime = 0
-    audioTocando.value = false
-    progressoAudio.value = 0
-    tempoAtual.value = 0
-    mostrarSnackbar('Áudio parado', 'info')
-  }
+function finalizarAudio() {
+  pausarIndicadoresAudio()
+  atualizarProgressoAudio()
+  audioFinalizado.value = true
 }
 
 function formatarTempo(segundos) {
@@ -338,24 +383,21 @@ function formatarTempo(segundos) {
 }
 
 function atualizarProgressoAudio() {
-  if (audioPlayer.value) {
-    tempoAtual.value = audioPlayer.value.currentTime
-    duracaoTotal.value = audioPlayer.value.duration || 0
-    progressoAudio.value = duracaoTotal.value > 0
-      ? (tempoAtual.value / duracaoTotal.value) * 100
-      : 0
-  }
+  const audio = audioPlayer.value
+  if (!audio) return
+  duracaoTotal.value = Number.isFinite(audio.duration) ? audio.duration : 0
+  tempoAtual.value = audio.currentTime
 }
 
 function buscarPosicaoAudio(valor) {
-  if (audioPlayer.value && duracaoTotal.value > 0) {
-    const novoTempo = (valor / 100) * duracaoTotal.value
-    audioPlayer.value.currentTime = novoTempo
-    tempoAtual.value = novoTempo
-  }
+  const audio = audioPlayer.value
+  if (!audio || !duracaoTotal.value || falhaAudio.value) return
+
+  const posicao = Math.min(Math.max(valor, 0), duracaoTotal.value)
+  audio.currentTime = posicao
+  tempoAtual.value = posicao
+  audioFinalizado.value = posicao === duracaoTotal.value
 }
-
-
 
 function verificarPreenchimento() {
   // Método chamado a cada digitação para atualizar o estado
@@ -385,7 +427,7 @@ async function submeterRespostas() {
     // E parseamos o ID para garantir que é número.
     const respostasArray = Object.entries(respostas.value).map(([segmentoId, valor]) => ({
       segmentoId: parseInt(segmentoId),
-      resposta: valor.trim() // <--- NOME CORRETO
+      resposta: valor
     }))
 
     // 3. ENVIO:
@@ -396,8 +438,10 @@ async function submeterRespostas() {
     
     // Navegar para a tela de resultado do aluno passando os dados via state
     setTimeout(() => {
+      if (resultado.nota === 100) marcarTentativaPerfeita(resultado.respostaDitadoId)
       router.push({
         path: '/resultado-aluno',
+        query: { tentativa: resultado.respostaDitadoId },
         state: { resultado }
       })
     }, 1500)
@@ -418,6 +462,14 @@ async function submeterRespostas() {
 
 function sairDitado() {
   dialogSair.value = true
+}
+
+function voltarParaDitados() {
+  if (Object.values(respostas.value).some(resposta => resposta?.trim())) {
+    sairDitado()
+  } else {
+    confirmarSaida()
+  }
 }
 
 function confirmarSaida() {
@@ -499,10 +551,115 @@ function mostrarSnackbar(mensagem, cor = 'success') {
   font-size: 1rem;
 }
 
-.audio-player-container {
-  background-color: #f5f5f5;
-  border-radius: 8px;
-  padding: 16px;
-  border: 1px solid #e0e0e0;
+.controles-audio {
+  display: grid;
+  grid-template-areas: "acao posicao velocidade";
+  grid-template-columns: 9rem minmax(0, 1fr) max-content;
+  align-items: center;
+  gap: 8px 16px;
+}
+
+.acao-audio {
+  grid-area: acao;
+  width: 100%;
+  padding-inline: 8px;
+}
+
+.botao-velocidade {
+  grid-area: velocidade;
+  font-variant-numeric: tabular-nums;
+}
+
+.acao-audio,
+.botao-velocidade {
+  min-height: 48px;
+}
+
+.posicao-audio {
+  grid-area: posicao;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  font-variant-numeric: tabular-nums;
+}
+
+.faixa-audio {
+  width: 100%;
+  min-width: 0;
+  min-height: 48px;
+  margin: 0;
+  accent-color: rgb(var(--v-theme-primary));
+}
+
+.ajuste-velocidade {
+  width: min(18rem, calc(100vw - 32px));
+  color: rgb(var(--v-theme-on-surface));
+}
+
+.valor-velocidade {
+  font-variant-numeric: tabular-nums;
+}
+
+.legendas-velocidade {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  gap: 4px;
+  align-items: start;
+}
+
+.legendas-velocidade span:nth-child(2)::before {
+  display: block;
+  width: 1px;
+  height: 5px;
+  margin: -4px auto 2px;
+  background: currentColor;
+  content: "";
+}
+
+.legendas-velocidade span:last-child {
+  text-align: end;
+}
+
+@media (max-width: 599px) {
+  .controles-audio {
+    grid-template-areas: "acao velocidade" "posicao posicao";
+    grid-template-columns: minmax(0, 9rem) minmax(0, 1fr);
+    gap: 4px 8px;
+  }
+
+  .botao-velocidade {
+    padding-inline: 8px;
+    white-space: normal;
+  }
+}
+
+:global(.velocidade-popover-enter-active) {
+  --tempo-popover: 160ms;
+  --curva-popover: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+:global(.velocidade-popover-leave-active) {
+  --tempo-popover: 120ms;
+  --curva-popover: cubic-bezier(0.4, 0, 1, 1);
+  pointer-events: none;
+}
+
+:global(.velocidade-popover-enter-active),
+:global(.velocidade-popover-leave-active) {
+  transition: opacity var(--tempo-popover) var(--curva-popover), transform var(--tempo-popover) var(--curva-popover);
+}
+
+:global(.velocidade-popover-enter-from),
+:global(.velocidade-popover-leave-to) {
+  opacity: 0;
+  transform: translateY(-4px) scale(0.95);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :global(.velocidade-popover-enter-active),
+  :global(.velocidade-popover-leave-active) {
+    transition: none;
+  }
 }
 </style>

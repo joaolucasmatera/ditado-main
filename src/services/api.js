@@ -1,28 +1,29 @@
 import axios from 'axios'
 import { useAuthStore } from '@/stores/auth'
 
-// Usa proxy em desenvolvimento, URL completa em produção
-const baseURL = import.meta.env.DEV 
-  ? '/api' 
-  : 'https://api-ditado.azurewebsites.net/api'
+// Usa a mesma origem por padrão. Em Docker, o Nginx encaminha /api para o
+// serviço interno da API; em desenvolvimento, o proxy do Vite faz o mesmo.
+// Uma URL externa pode ser fornecida por VITE_API_BASE_URL no build do ambiente.
+const baseURL = import.meta.env.VITE_API_BASE_URL || '/api'
 
 const api = axios.create({
-  baseURL
+  baseURL,
+  timeout: 10000
 })
 
 // Interceptor para adicionar token em todas as requisições
 api.interceptors.request.use(
   (config) => {
     const authStore = useAuthStore()
-    if (authStore.token) {
+    if (authStore.token && !config.autenticacaoPublica) {
       config.headers.Authorization = `Bearer ${authStore.token}`
       console.log('[API] Token enviado para:', config.url)
-    } else {
+    } else if (!config.autenticacaoPublica) {
       console.warn('[API] ⚠️ Nenhum token disponível para:', config.url)
     }
     
-    // Define Content-Type como application/json se não estiver definido
-    if (!config.headers['Content-Type']) {
+    // O Axios define o boundary automaticamente para FormData.
+    if (!config.headers['Content-Type'] && !(typeof FormData !== 'undefined' && config.data instanceof FormData)) {
       config.headers['Content-Type'] = 'application/json'
     }
     
@@ -37,7 +38,7 @@ api.interceptors.request.use(
 api.interceptors.response.use(
   (response) => response,
   (error) => {
-    if (error.response?.status === 401) {
+    if (error.response?.status === 401 && !error.config?.autenticacaoPublica) {
       const authStore = useAuthStore()
       authStore.logout()
       window.location.href = '/login'

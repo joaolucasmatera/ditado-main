@@ -16,6 +16,7 @@
       <p class="text-grey mt-4">Carregando resultados da turma...</p>
     </div>
 
+    <v-alert v-else-if="erroResultados" type="error" variant="tonal">{{ erroResultados }}</v-alert>
     <div v-else-if="detalhes">
 
       <v-card class="mb-6" elevation="1">
@@ -32,7 +33,7 @@
 
               <div class="text-caption text-grey-darken-1 mb-1">Nota Média da Turma</div>
               <div class="text-h4 font-weight-black" :class="getCorTextoNota(detalhes.notaMedia)">
-                {{ detalhes.notaMedia ? detalhes.notaMedia.toFixed(1) : '-' }}
+                {{ detalhes.notaMedia?.toFixed(1) ?? '-' }}
               </div>
             </v-col>
 
@@ -66,23 +67,25 @@
       </v-card>
 
       <v-row class="mb-6">
-        <!-- Gráfico Erros por Tipo -->
-        <v-col cols="12" md="6">
+        <!-- Erros identificados -->
+        <v-col cols="12" md="6" lg="4">
           <v-card elevation="1" class="h-100">
             <v-card-title class="pa-6 d-flex align-center border-b">
               <v-icon class="mr-3" color="warning">mdi-alert-circle</v-icon>
-              <span class="text-h6 font-weight-bold">Erros por Tipo</span>
+              <span class="text-h6 font-weight-bold">Erros identificados</span>
             </v-card-title>
-            <v-card-text class="pa-6">
+            <v-card-text class="pa-6 quadro-erros" role="region" aria-label="Erros identificados" tabindex="0">
               <div v-if="detalhes.errosPorTipo && detalhes.errosPorTipo.length > 0">
                 <div class="erros-chart">
                   <div 
                     v-for="erro in errosOrdenados" 
-                    :key="erro.tipoErroId" 
+                    :key="erro.origem + ':' + (erro.erroCatalogoId ?? erro.tipoErroId)"
                     class="erro-bar-container mb-3"
                   >
                     <div class="d-flex justify-space-between align-center mb-1">
-                      <span class="text-body-2 font-weight-medium">{{ erro.descricaoCurta }}:</span>
+                      <span class="text-body-2 font-weight-medium">
+                        {{ erro.descricaoCurta }} · {{ rotuloOrigemCorrecao(erro.origem) }}
+                      </span>
                       <span class="text-body-2 font-weight-bold">{{ erro.quantidade }}</span>
                     </div>
                     <div class="erro-bar-bg">
@@ -94,22 +97,53 @@
                   </div>
                 </div>
               </div>
-              <div v-else class="text-center py-6">
+              <div v-if="detalhes.lacunasIncorretasSemClassificacao > 0" class="mt-3">
+                <p v-if="detalhes.lacunasIncorretasAguardandoLlm" class="text-body-2">
+                  Lacunas incorretas aguardando correção IA: {{ detalhes.lacunasIncorretasAguardandoLlm }}
+                </p>
+                <p v-if="lacunasParaRevisar > 0" class="text-body-2">
+                  Lacunas incorretas sem classificação: {{ lacunasParaRevisar }}
+                </p>
+              </div>
+              <div v-else-if="!errosOrdenados.length" class="text-center py-6">
                 <v-icon size="48" color="grey-lighten-1">mdi-check-all</v-icon>
-                <p class="text-body-1 text-grey mt-2">Nenhum erro registrado.</p>
+                <p class="text-body-1 text-grey mt-2">
+                  {{ detalhes.alunosQueFizeram ? 'Nenhum erro registrado.' : 'Ainda não há tentativas.' }}
+                </p>
               </div>
             </v-card-text>
           </v-card>
         </v-col>
 
+        <v-col cols="12" md="6" lg="4">
+          <v-card elevation="1" class="h-100">
+            <v-card-title class="pa-6 d-flex align-center border-b">
+              <v-icon class="mr-3" color="primary">mdi-shape-outline</v-icon>
+              <span class="text-h6 font-weight-bold">Erros por categoria</span>
+            </v-card-title>
+            <v-card-text class="pa-6 quadro-erros" role="region" aria-label="Erros por categoria" tabindex="0">
+              <p v-if="!detalhes.errosPorCategoria?.length" class="text-medium-emphasis">
+                Nenhum achado de correção.
+              </p>
+              <ul v-else class="lista-correcao">
+                <li v-for="grupo in detalhes.errosPorCategoria" :key="JSON.stringify(grupo.categoriaPedagogica)"
+                  class="d-flex justify-space-between ga-3 mb-2">
+                  <span>{{ rotuloCategoriaPedagogica(grupo.categoriaPedagogica) }}</span>
+                  <strong>{{ grupo.quantidade }}</strong>
+                </li>
+              </ul>
+            </v-card-text>
+          </v-card>
+        </v-col>
+
         <!-- Gráfico Erros por Palavra -->
-        <v-col cols="12" md="6">
+        <v-col cols="12" md="6" lg="4">
           <v-card elevation="1" class="h-100">
             <v-card-title class="pa-6 d-flex align-center border-b">
               <v-icon class="mr-3" color="error">mdi-format-letter-case</v-icon>
               <span class="text-h6 font-weight-bold">Erros por Palavra</span>
             </v-card-title>
-            <v-card-text class="pa-6">
+            <v-card-text class="pa-6 quadro-erros" role="region" aria-label="Erros por Palavra" tabindex="0">
               <div v-if="detalhes.errosPorPalavra && detalhes.errosPorPalavra.length > 0">
                 <div class="erros-chart">
                   <div 
@@ -201,7 +235,8 @@
               color="primary"
               :disabled="!item.fez"
               @click="abrirDetalhesAluno(item)"
-              title="Ver respostas do aluno"
+              title="Ver tentativas do aluno"
+              aria-label="Ver tentativas do aluno"
             >
             </v-btn>
           </template>
@@ -210,89 +245,100 @@
       </v-card>
     </div>
 
-    <!-- Modal de detalhes da resposta do aluno -->
-    <v-dialog v-model="dialogDetalhes" max-width="900" scrollable>
-      <v-card>
-        <v-card-title class="bg-blue-grey-lighten-5 d-flex align-center">
-          <v-icon class="mr-2">mdi-account-details</v-icon>
-          <span>Resposta Detalhada - {{ alunoSelecionado?.nome }}</span>
+    <v-dialog v-model="dialogDetalhes" max-width="1100" aria-label="Tentativas do aluno" scrollable>
+      <v-card rounded="lg">
+        <v-card-title class="pt-5 px-6 text-h5 font-weight-bold">
+          Tentativas do aluno
         </v-card-title>
+        <v-card-subtitle class="px-6 pb-4">
+          {{ alunoSelecionado?.nome }} · {{ detalhes?.ditadoTitulo }}
+        </v-card-subtitle>
 
         <v-divider></v-divider>
 
         <v-card-text class="pa-6" style="max-height: 600px;">
+          <v-select
+            v-if="!carregandoDetalhes && linhasTentativas.length"
+            v-model="ordemTentativas"
+            :items="opcoesOrdemTentativas"
+            label="Ordem das tentativas"
+            variant="outlined"
+            density="compact"
+            hide-details
+            class="mb-4"
+            max-width="280"
+          />
           <div v-if="carregandoDetalhes" class="text-center py-12">
             <v-progress-circular indeterminate color="primary"></v-progress-circular>
             <p class="text-grey mt-4">Carregando respostas...</p>
           </div>
 
-          <div v-else-if="detalhesResposta && detalhesResposta.detalhes">
-            <div class="mb-4">
-              <div class="text-caption text-grey-darken-1">Nota Final</div>
-              <div class="text-h4 font-weight-bold" :class="getCorTextoNota(detalhesResposta.nota)">
-                {{ detalhesResposta.nota?.toFixed(1) }}%
-              </div>
-            </div>
-
-            <v-divider class="my-4"></v-divider>
-
-            <div class="text-h6 mb-3">Comparação Palavra por Palavra</div>
-
-            <v-list>
-              <v-list-item
-                v-for="(segmento, index) in detalhesResposta.detalhes"
-                :key="index"
-                class="mb-2 resposta-item"
-                :class="segmento.correto ? 'bg-success-lighten-5' : 'bg-error-lighten-5'"
-              >
-                <div class="d-flex align-center w-100 flex-wrap ga-2">
-                  <v-icon :color="getCorItemResposta(segmento.correto)" size="small">
-                    {{ segmento.correto ? 'mdi-check-circle' : 'mdi-close-circle' }}
-                  </v-icon>
-                  
-                  <span class="font-weight-bold text-grey-darken-2" style="min-width: 30px;">{{ index + 1 }}.</span>
-                  
-                  <span class="font-weight-bold text-body-1" style="min-width: 100px;">
-                    {{ segmento.respostaEsperada.toUpperCase() }}
-                  </span>
-                  
-                  <template v-if="!segmento.correto">
-                    <v-icon size="x-small" class="mx-1">mdi-arrow-right</v-icon>
-                    <span class="text-caption text-grey-darken-1">Aluno:</span>
-                    <span class="font-weight-bold text-body-1 text-error">
-                      {{ (segmento.respostaFornecida || '(não fornecido)').toUpperCase() }}
-                    </span>
-                  </template>
-                  
-                  <template v-if="segmento.correto">
-                    <span class="text-success font-weight-medium ml-2">✓ Correto</span>
-                  </template>
-                  
-                  <v-chip 
-                    v-if="segmento.tipoErro" 
-                    size="x-small" 
-                    color="error" 
-                    variant="flat"
-                    class="ml-2"
-                  >
-                    {{ segmento.tipoErro }}
-                  </v-chip>
-                </div>
-              </v-list-item>
-            </v-list>
+          <div v-else-if="linhasTentativas.length" class="d-flex flex-column ga-4">
+            <section v-for="linha in linhasOrdenadas" :key="linha.id" class="tentativa-grupo"
+              :aria-labelledby="`tentativa-${linha.id}`">
+              <header class="tentativa-cabecalho d-flex flex-wrap align-center justify-space-between ga-2 px-3 py-2">
+                <h3 :id="`tentativa-${linha.id}`" class="text-subtitle-2 font-weight-bold">
+                  Tentativa {{ linha.numero }} · <time :datetime="linha.data">{{ formatarDataHora(linha.data) }}</time>
+                </h3>
+                <v-chip size="small" variant="flat" :color="linha.nota === 100 ? 'success' : 'surface'" class="font-weight-bold">
+                  Nota {{ linha.nota.toLocaleString('pt-BR', { maximumFractionDigits: 1 }) }}%
+                  ({{ linha.acertos }} de {{ linha.total }})
+                </v-chip>
+              </header>
+              <v-table density="compact" class="tabela-tentativas">
+                <thead>
+                  <tr>
+                    <th scope="col">Lacuna</th>
+                    <th scope="col">Esperado</th>
+                    <th scope="col">Resposta</th>
+                    <th scope="col">Classificação</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr v-for="(lacuna, index) in linha.lacunas" :key="lacuna.segmentoId">
+                    <th scope="row">{{ index + 1 }}</th>
+                    <td>{{ lacuna.respostaEsperada || '—' }}</td>
+                    <td :class="!lacuna.correto && 'text-error'">
+                      {{ lacuna.respostaAusente ? '(sem resposta)' : lacuna.respostaFornecida || '(vazio)' }}
+                    </td>
+                    <td>
+                      <ul v-if="lacuna.classificacoes.length" class="lista-correcao">
+                        <li v-for="erro in lacuna.classificacoes" :key="`${erro.origem}:${erro.id}`">
+                          {{ erro.nome }}
+                          <v-chip :color="erro.origem === 'LLM' ? 'info' : 'warning'" size="x-small" variant="tonal">
+                            {{ rotuloOrigemCorrecao(erro.origem) }}
+                          </v-chip>
+                          <span class="d-block text-caption text-medium-emphasis">
+                            <template v-if="erro.categoriaPedagogica">Categoria: </template>{{ rotuloCategoriaPedagogica(erro.categoriaPedagogica) }}
+                          </span>
+                          <span v-if="erro.origem === 'LLM'" class="d-block text-caption text-medium-emphasis">
+                            {{ erro.modeloLlm ? `Modelo: ${erro.modeloLlm}` : 'Modelo não registrado' }}
+                          </span>
+                        </li>
+                      </ul>
+                      <span v-if="lacuna.estadoLlm" class="d-block text-caption text-medium-emphasis">
+                        {{ lacuna.estadoLlm }}
+                      </span>
+                      <span v-if="!lacuna.classificacoes.length && !lacuna.estadoLlm" class="text-medium-emphasis">
+                        {{ lacuna.correto ? '—' : 'Sem classificação' }}
+                      </span>
+                    </td>
+                  </tr>
+                </tbody>
+              </v-table>
+            </section>
           </div>
-
           <div v-else class="text-center py-12 text-grey">
             <v-icon size="64" color="grey-lighten-1">mdi-alert-circle-outline</v-icon>
-            <p class="mt-4">Não foi possível carregar os detalhes da resposta.</p>
+            <p class="mt-4">Não foi possível carregar o histórico de tentativas.</p>
           </div>
         </v-card-text>
 
         <v-divider></v-divider>
 
-        <v-card-actions>
+        <v-card-actions class="px-6 py-4">
           <v-spacer></v-spacer>
-          <v-btn color="primary" variant="text" @click="fecharDetalhes">Fechar</v-btn>
+          <v-btn color="primary" variant="flat" class="text-none" @click="dialogDetalhes = false">Fechar</v-btn>
         </v-card-actions>
       </v-card>
     </v-dialog>
@@ -303,25 +349,60 @@
 import { ref, onMounted, computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ditadoService } from '@/services/ditadoService'
+import { classificacoesVisiveis, estadosLlm, rotuloCategoriaPedagogica, rotuloOrigemCorrecao } from '@/utils/resultadosDitado'
 
 const route = useRoute()
 const router = useRouter()
 
 const carregando = ref(true)
 const detalhes = ref(null)
+const erroResultados = ref('')
 
 // Modal de detalhes do aluno
 const dialogDetalhes = ref(false)
 const alunoSelecionado = ref(null)
-const detalhesResposta = ref(null)
 const carregandoDetalhes = ref(false)
+const tentativas = ref([])
+const ordemTentativas = ref('recentes')
+const opcoesOrdemTentativas = [
+  { title: 'Mais recentes primeiro', value: 'recentes' },
+  { title: 'Mais antigas primeiro', value: 'antigas' }
+]
+let consultaHistorico = 0
+
+const linhasTentativas = computed(() => tentativas.value.map(({ dataRealizacao, resultado }, index) => ({
+  id: resultado.respostaDitadoId,
+  numero: tentativas.value.length - index,
+  data: dataRealizacao,
+  nota: resultado.nota,
+  acertos: resultado.acertos,
+  total: resultado.totalLacunas,
+  lacunas: resultado.detalhes.map(lacuna => {
+    const classificacoes = classificacoesVisiveis(lacuna)
+    const estado = lacuna.estadoAnaliseLlm
+    const rotulo = estado === 'Concluida' && !classificacoes.some(erro => erro.origem === 'LLM')
+      ? 'Concluída · sem achados'
+      : estadosLlm[estado] || estado
+
+    return {
+      ...lacuna,
+      classificacoes,
+      estadoLlm: rotulo && (!lacuna.correto || estado !== 'Concluida') ? `Correção IA · ${rotulo}` : null
+    }
+  })
+})))
+
+const linhasOrdenadas = computed(() => ordemTentativas.value === 'antigas'
+  ? [...linhasTentativas.value].reverse()
+  : linhasTentativas.value)
 
 const headersAlunos = [
   { title: 'Nome do Aluno', key: 'nome', align: 'start' },
   { title: 'Matrícula', key: 'matricula', align: 'start' },
   { title: 'Fez o Ditado', key: 'fez', align: 'center' },
-  { title: 'Data de Entrega', key: 'dataEntrega', align: 'center' },
-  { title: 'Nota (1ª Tentativa)', key: 'nota', align: 'center' },
+  { title: 'Entrega do melhor resultado', key: 'dataEntrega', align: 'center' },
+  { title: 'Melhor nota', key: 'nota', align: 'center' },
+  { title: 'Tentativas', key: 'numeroTentativas', align: 'center' },
   { title: 'Erro Mais Comum', key: 'erroMaisComum', align: 'start' },
   { title: 'Entregou Atrasado', key: 'atrasado', align: 'center' },
   { title: 'Respostas', key: 'acoes', align: 'center', sortable: false },
@@ -332,6 +413,10 @@ const errosOrdenados = computed(() => {
   if (!detalhes.value?.errosPorTipo) return []
   return [...detalhes.value.errosPorTipo].sort((a, b) => b.quantidade - a.quantidade)
 })
+
+const lacunasParaRevisar = computed(() =>
+  (detalhes.value?.lacunasIncorretasSemClassificacao ?? 0) - (detalhes.value?.lacunasIncorretasAguardandoLlm ?? 0)
+)
 
 // Calcula a largura da barra baseado no máximo
 const maxErros = computed(() => {
@@ -368,51 +453,10 @@ async function carregarDetalhes() {
   try {
     const { turmaId, ditadoId } = route.params
 
-    // Tenta usar a função correta do seu Service
     detalhes.value = await ditadoService.buscarResultadosDitadoProfessor(turmaId, ditadoId)
 
-  } catch (erro) {
-    console.warn('API falhou ou dados incompletos. Carregando DADOS DE TESTE.', erro)
-    
-    // =============================================================================
-    // DADOS DE TESTE (MOCK) - Para garantir que a tela apareça mesmo sem Back
-    // =============================================================================
-    detalhes.value = {
-        turmaId: 5,
-        turmaNome: "5º Ano A",
-        ditadoId: 10,
-        ditadoTitulo: "Ortografia Básica (Dados de Teste)",
-        totalAlunos: 25,
-        alunosQueFizeram: 18,
-        percentualConclusao: 72.0,
-        notaMedia: 78.5,
-        vencido: false,
-        dataLimite: "2025-12-20T23:59:59",
-        errosPorTipo: [
-            { tipoErroId: 2, descricaoCurta: "Acentuação", quantidade: 12 },
-            { tipoErroId: 1, descricaoCurta: "Ortografia", quantidade: 8 },
-            { tipoErroId: 3, descricaoCurta: "Troca", quantidade: 4 },
-            { tipoErroId: 4, descricaoCurta: "Supressão", quantidade: 2 },
-            { tipoErroId: 5, descricaoCurta: "Irregularidade", quantidade: 1 }
-        ],
-        errosPorPalavra: [
-            { palavra: "açúcar", quantidadeErros: 15, percentualErro: 83.33 },
-            { palavra: "exceção", quantidadeErros: 12, percentualErro: 66.67 },
-            { palavra: "assessoria", quantidadeErros: 10, percentualErro: 55.56 },
-            { palavra: "tijolo", quantidadeErros: 8, percentualErro: 44.44 },
-            { palavra: "México", quantidadeErros: 6, percentualErro: 33.33 },
-            { palavra: "paralelepípedo", quantidadeErros: 5, percentualErro: 27.78 },
-            { palavra: "cabeleireiro", quantidadeErros: 3, percentualErro: 16.67 }
-        ],
-        alunos: [
-            { nome: "Pedro Teste", matricula: "12", fez: true, dataEntrega: "2025-12-13T22:08:00", nota: 100.0, erroMaisComum: null, atrasado: false },
-            { nome: "João da Silva", matricula: "15", fez: true, dataEntrega: "2025-12-15T10:00:00", nota: 60.5, erroMaisComum: "Acentuação", atrasado: true },
-            { nome: "Maria Souza", matricula: "18", fez: false, dataEntrega: null, nota: null, erroMaisComum: null, atrasado: false },
-            { nome: "Ana Clara", matricula: "20", fez: true, dataEntrega: "2025-12-14T09:30:00", nota: 85.0, erroMaisComum: "Troca", atrasado: false }
-        ]
-    }
-    // =============================================================================
-
+  } catch {
+    erroResultados.value = 'Não foi possível carregar os resultados desta turma.'
   } finally {
     carregando.value = false
   }
@@ -424,7 +468,8 @@ function voltar() {
 
 function formatarDataHora(data) {
   if (!data) return '-'
-  return new Date(data).toLocaleString('pt-BR', {
+  const dataUtc = /(?:Z|[+-]\d{2}:\d{2})$/i.test(data) ? data : `${data}Z`
+  return new Date(dataUtc).toLocaleString('pt-BR', {
     day: '2-digit', month: '2-digit', year: 'numeric',
     hour: '2-digit', minute: '2-digit'
   })
@@ -451,36 +496,22 @@ function getCorTextoNota(nota) {
 }
 
 async function abrirDetalhesAluno(aluno) {
-  if (!aluno.fez) return // Não abre se aluno não fez
-  
+  const consulta = ++consultaHistorico
   alunoSelecionado.value = aluno
-  dialogDetalhes.value = true
+  tentativas.value = []
   carregandoDetalhes.value = true
-  detalhesResposta.value = null
-  
+  dialogDetalhes.value = true
+
   try {
-    const turmaId = route.params.turmaId
-    const ditadoId = route.params.ditadoId
-    const alunoId = aluno.alunoId || aluno.id
-    
-    const response = await ditadoService.buscarResultadoAlunoDetalhado(turmaId, alunoId, ditadoId)
-    detalhesResposta.value = response
-  } catch (erro) {
-    console.error('Erro ao carregar detalhes do aluno:', erro)
-    detalhesResposta.value = null
+    const { turmaId, ditadoId } = route.params
+    const historico = await ditadoService.buscarTentativasAlunoProfessor(turmaId, aluno.alunoId, ditadoId)
+    if (consulta !== consultaHistorico || !dialogDetalhes.value) return
+    tentativas.value = historico
+  } catch {
+    // O modal mantém a mensagem de histórico indisponível.
   } finally {
-    carregandoDetalhes.value = false
+    if (consulta === consultaHistorico) carregandoDetalhes.value = false
   }
-}
-
-function fecharDetalhes() {
-  dialogDetalhes.value = false
-  alunoSelecionado.value = null
-  detalhesResposta.value = null
-}
-
-function getCorItemResposta(correto) {
-  return correto ? 'success' : 'error'
 }
 </script>
 
@@ -519,17 +550,54 @@ function getCorItemResposta(correto) {
   display: none !important;
 }
 
-/* Item de resposta no modal */
-.resposta-item {
-  border-left: 3px solid transparent;
-  transition: all 0.2s;
+.quadro-erros {
+  max-height: 320px;
+  overflow-y: auto;
 }
 
-.resposta-item.bg-success-lighten-5 {
-  border-left-color: #4caf50;
+.tentativa-grupo {
+  border: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
+  border-radius: 8px;
+  overflow: hidden;
 }
 
-.resposta-item.bg-error-lighten-5 {
-  border-left-color: #f44336;
+.tentativa-cabecalho {
+  background-color: #d4e0ef;
+  color: #1d2939;
 }
+
+.tabela-tentativas :deep(table) {
+  table-layout: fixed;
+  width: 100%;
+}
+
+.tabela-tentativas :deep(thead) {
+  background-color: #e7eef7;
+  color: #1d2939;
+}
+
+.tabela-tentativas :deep(th),
+.tabela-tentativas :deep(td) {
+  padding: 6px 8px;
+  overflow-wrap: anywhere;
+}
+
+.tabela-tentativas :deep(thead th:first-child) {
+  width: 15%;
+}
+
+.tabela-tentativas :deep(thead th:nth-child(2)),
+.tabela-tentativas :deep(thead th:nth-child(3)) {
+  width: 22%;
+}
+
+.lista-correcao {
+  list-style: none;
+  padding: 0;
+}
+
+.lista-correcao li + li {
+  margin-top: 4px;
+}
+
 </style>

@@ -39,8 +39,14 @@ const routes = [
       {
         path: '/professor',
         name: 'PainelProfessor',
-        component: () => import('@/views/PainelProfessor.vue'),
+        component: () => import('@/views/InicioProfessor.vue'),
         meta: { requerTipo: 'Professor' }
+      },
+      {
+        path: '/relatorios',
+        name: 'RelatoriosProfessor',
+        component: () => import('@/views/RelatoriosProfessor.vue'),
+        meta: { requerTipo: ['Professor', 'Administrador'] }
       },
       {
         path: '/ditados',
@@ -52,6 +58,42 @@ const routes = [
         path: '/cadastro-ditado',
         name: 'CadastroDitado',
         component: () => import('@/views/CadastroDitado.vue'),
+        meta: { requerTipo: ['Professor', 'Administrador'] }
+      },
+      {
+        path: '/cadastro-ditado/:id',
+        name: 'EditarDitado',
+        component: () => import('@/views/CadastroDitado.vue'),
+        meta: { requerTipo: ['Professor', 'Administrador'] }
+      },
+      {
+        path: '/marketplace/publicar',
+        name: 'PublicarErro',
+        component: () => import('@/views/PublicarErro.vue'),
+        meta: { requerTipo: ['Professor', 'Administrador'] }
+      },
+      {
+        path: '/catalogo-erros',
+        name: 'CatalogoErros',
+        component: () => import('@/views/CatalogoErros.vue'),
+        meta: { requerTipo: ['Professor', 'Administrador'] }
+      },
+      {
+        path: '/catalogo-erros/publicar',
+        name: 'CatalogoErrosPublicar',
+        component: () => import('@/views/PublicarErro.vue'),
+        meta: { requerTipo: ['Professor', 'Administrador'] }
+      },
+      {
+        path: '/catalogo-erros/importar',
+        name: 'CatalogoErrosImportar',
+        component: () => import('@/views/ImportarErros.vue'),
+        meta: { requerTipo: ['Professor', 'Administrador'] }
+      },
+      {
+        path: '/catalogo-erros/:id/editar',
+        name: 'CatalogoErrosEditar',
+        component: () => import('@/views/PublicarErro.vue'),
         meta: { requerTipo: ['Professor', 'Administrador'] }
       },
       {
@@ -96,27 +138,15 @@ const routes = [
         component: () => import('@/views/PerfilUsuario.vue')
       },
       {
-        path: '/categorias',
-        name: 'Categorias',
-        component: () => import('@/views/Categorias.vue'),
-        meta: { requerTipo: ['Professor', 'Administrador'] }
-      },
-      {
-        path: '/cadastro-categoria',
-        name: 'CadastroCategoria',
-        component: () => import('@/views/CadastroCategoria.vue'),
-        meta: { requerTipo: ['Professor', 'Administrador'] }
-      },
-      {
-        path: '/editar-categoria/:id',
-        name: 'EditarCategoria',
-        component: () => import('@/views/CadastroCategoria.vue'),
-        meta: { requerTipo: ['Professor', 'Administrador'] }
-      },
-      {
         path: '/usuarios',
         name: 'Usuarios',
         component: () => import('@/views/Usuarios.vue'),
+        meta: { requerTipo: ['Professor', 'Administrador'] }
+      },
+      {
+        path: '/usuarios/cadastrar-alunos',
+        name: 'CadastroAlunos',
+        component: () => import('@/views/CadastroAlunos.vue'),
         meta: { requerTipo: ['Professor', 'Administrador'] }
       },
       {

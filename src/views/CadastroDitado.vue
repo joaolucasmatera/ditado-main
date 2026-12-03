@@ -38,8 +38,13 @@
         >
           <v-alert-title class="font-weight-bold mb-2">Atenção!</v-alert-title>
           <div class="text-body-2">
-            <strong>Ditados não podem ser editados após serem criados.</strong><br>
-            Verifique se todas as informações estão 100% corretas antes de salvar, pois não será possível fazer alterações posteriormente.
+            <template v-if="modoEdicao">
+              Você pode editar título, descrição e, antes da primeira resposta, a seleção de erros.
+              O texto e o áudio são mantidos.
+            </template>
+            <template v-else>
+              Verifique o texto e o áudio antes de salvar. Esses campos ficam fixos após a criação.
+            </template>
           </div>
         </v-alert>
 
@@ -83,25 +88,90 @@
                     />
                   </div>
 
-                  <!-- Categorias -->
                   <div class="mb-6">
-                    <label class="text-body-2 font-weight-bold text-grey-darken-2 mb-2 d-block">
-                      Categorias
-                    </label>
                     <v-select
-                      v-model="formDados.categoriaIds"
-                      :items="categorias"
+                      v-model="nivelPublicacao"
+                      :items="opcoesVisibilidade"
+                      :label="modoEdicao ? 'Nova visibilidade' : 'Visibilidade do ditado'"
+                      variant="outlined"
+                      density="comfortable"
+                      hide-details="auto"
+                    />
+                    <v-select
+                      v-if="nivelPublicacao >= 2"
+                      v-model="escolaPublicacao"
+                      :items="contextosPublicacao"
+                      :loading="carregandoEscopo"
+                      item-title="nome"
+                      item-value="escolaId"
+                      label="Escola da publicação"
+                      variant="outlined"
+                      density="comfortable"
+                      :rules="[v => !!v || 'Selecione a escola da publicação.']"
+                      class="mt-3"
+                      hide-details="auto"
+                    />
+                    <v-select
+                      v-if="nivelPublicacao === 3"
+                      v-model="turmasPublicacao"
+                      :items="turmasDisponiveis"
+                      :loading="carregandoEscopo"
+                      item-title="nome"
+                      item-value="id"
+                      label="Turmas da publicação"
+                      multiple
+                      chips
+                      variant="outlined"
+                      density="comfortable"
+                      :rules="[v => v.length > 0 || 'Selecione pelo menos uma turma.']"
+                      class="mt-3"
+                      hide-details="auto"
+                    />
+                    <p v-if="nivelPublicacao" class="text-body-2 text-grey-darken-1 mt-2 mb-0">
+                      Selecione erros com visibilidade igual ou mais ampla que a do ditado e disponíveis para todos os destinos.
+                    </p>
+                  </div>
+
+                  <div class="mb-6">
+                    <label for="ditado-erros-catalogo" class="text-body-2 font-weight-bold text-grey-darken-2 mb-2 d-block">
+                      Erros do catálogo
+                    </label>
+                    <v-autocomplete
+                      id="ditado-erros-catalogo"
+                      v-model="formDados.erroCatalogoIds"
+                      :items="errosCatalogoAtivos"
                       item-title="nome"
                       item-value="id"
                       multiple
-                      placeholder="Selecione as categorias para este ditado"
+                      chips
+                      closable-chips
+                      clearable
                       variant="outlined"
                       density="comfortable"
-                      :loading="carregandoCategorias"
-                      chips
-                      clearable
+                      placeholder="Selecione um ou mais erros"
+                      :loading="carregandoErrosCatalogo"
+                      :disabled="selecaoErrosBloqueada || salvando || carregando"
+                      no-data-text="Nenhum erro ativo encontrado"
                       hide-details="auto"
-                    />
+                    >
+                      <template #item="{ props, item }">
+                        <v-list-item v-bind="props">
+                          <template #subtitle>
+                            {{ [item.raw.descricao, rotulosVisibilidade[item.raw.nivelVisibilidade]].filter(Boolean).join(' · ') }}
+                          </template>
+                        </v-list-item>
+                      </template>
+                    </v-autocomplete>
+                    <v-alert v-if="falhaErrosCatalogo" type="error" variant="tonal" density="comfortable" class="mt-3" role="alert">
+                      {{ falhaErrosCatalogo }}
+                      <template #append><v-btn variant="text" size="small" class="text-none" @click="carregarErrosCatalogo">Tentar novamente</v-btn></template>
+                    </v-alert>
+                    <v-alert v-if="selecaoErrosBloqueada" type="info" variant="tonal" density="comfortable" class="mt-3">
+                      A seleção de erros está bloqueada porque este ditado já recebeu respostas. Para preservar o histórico, não é possível alterá-la.
+                    </v-alert>
+                    <p v-else class="text-body-2 text-grey-darken-1 mt-2 mb-0">
+                      Escolha os erros ativos que poderão ser considerados na análise deste ditado. Novos ditados precisam de pelo menos um erro.
+                    </p>
                   </div>
 
                   <!-- Ditado (Texto com Marcações) -->
@@ -111,11 +181,12 @@
                     </label>
                     <v-textarea
                       v-model="formDados.textoComMarcacoes"
+                      :readonly="modoEdicao"
                       placeholder="Digite o texto do ditado"
                       variant="outlined"
                       density="comfortable"
                       rows="5"
-                      :rules="[regras.obrigatorio, regras.validarColchetes]"
+                      :rules="modoEdicao ? [] : [regras.obrigatorio, regras.validarColchetes]"
                       hide-details="auto"
                     />
                   </div>
@@ -144,9 +215,9 @@
                   <div>
                     <h3 class="text-h6 font-weight-bold mb-4 d-flex align-center">
                       <v-icon class="mr-2">mdi-microphone</v-icon>
-                      Gravação direta
+                      {{ modoEdicao ? 'Áudio do ditado' : 'Gravação direta' }}
                     </h3>
-                    <div class="d-flex align-center gap-3 mb-4">
+                    <div v-if="!modoEdicao" class="d-flex align-center gap-3 mb-4">
                       <v-btn
                         v-if="!gravando && !audioGravado"
                         color="error"
@@ -316,7 +387,9 @@
 import { ref, onUnmounted, onMounted, computed, watch } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { ditadoService } from '@/services/ditadoService'
-import { categoriaService } from '@/services/categoriaService'
+import { catalogoErrosService } from '@/services/catalogoErrosService'
+import { turmaService } from '@/services/turmaService'
+import { usuarioService } from '@/services/usuarioService'
 
 const router = useRouter()
 const route = useRoute()
@@ -330,7 +403,7 @@ const formDados = ref({
   titulo: '',
   descricao: '',
   textoComMarcacoes: '',
-  categoriaIds: []
+  erroCatalogoIds: []
 })
 
 let ditadoEmEdicao = null
@@ -343,8 +416,42 @@ const dialogValidacaoMarcadores = ref(false)
 const dialogAudioObrigatorio = ref(false)
 const alteracoesNaoSalvas = ref(false)
 
-const categorias = ref([])
-const carregandoCategorias = ref(false)
+const errosCatalogoAtivos = ref([])
+const carregandoErrosCatalogo = ref(false)
+const falhaErrosCatalogo = ref('')
+const selecaoErrosBloqueada = ref(false)
+const tinhaSelecaoDeErros = ref(false)
+const modoEdicao = computed(() => Boolean(ditadoId.value))
+const nivelPublicacao = ref(0)
+const escolaPublicacao = ref(null)
+const turmasPublicacao = ref([])
+const contextosPublicacao = ref([])
+const turmasDisponiveis = ref([])
+const carregandoEscopo = ref(false)
+const rotulosVisibilidade = { PublicoGeral: 'Público geral', Instituicao: 'Instituição', Turmas: 'Turmas' }
+const opcoesVisibilidade = computed(() => [
+  { title: modoEdicao.value ? 'Manter visibilidade atual' : 'Salvar sem publicar', value: 0 },
+  ...Object.values(rotulosVisibilidade).map((title, index) => ({ title, value: index + 1 }))
+])
+
+watch(nivelPublicacao, async nivel => {
+  alteracoesNaoSalvas.value = true
+  if (nivel < 2 || carregandoEscopo.value || contextosPublicacao.value.length) return
+  carregandoEscopo.value = true
+  try {
+    const [contextos, turmas] = await Promise.all([
+      usuarioService.listarContextosEscolares(), turmaService.listarTodas(true)
+    ])
+    contextosPublicacao.value = contextos
+    turmasDisponiveis.value = turmas
+    if (contextos.length === 1) escolaPublicacao.value = contextos[0].escolaId
+  } catch {
+    erroForm.value = 'Não foi possível carregar a escola e as turmas da publicação. Selecione a visibilidade novamente.'
+  } finally {
+    carregandoEscopo.value = false
+  }
+})
+watch(escolaPublicacao, () => { turmasPublicacao.value = [] })
 
 // Gravação
 const gravando = ref(false)
@@ -425,19 +532,66 @@ const regras = {
 }
 
 onMounted(async () => {
-  await carregarCategorias()
+  await Promise.all([carregarErrosCatalogo(), carregarDitadoEmEdicao()])
 })
 
-async function carregarCategorias() {
-  carregandoCategorias.value = true
+async function carregarErrosCatalogo() {
+  carregandoErrosCatalogo.value = true
   try {
-    categorias.value = await categoriaService.listarTodas()
+    falhaErrosCatalogo.value = ''
+    errosCatalogoAtivos.value = (await catalogoErrosService.listar('ativo'))
+      .filter(erro => erro.ativo !== false)
   } catch (erro) {
-    console.error('Erro ao carregar categorias:', erro)
-    mostrarSnackbar('Erro ao carregar categorias', 'error')
+    console.error('Erro ao carregar erros do catálogo:', erro)
+    errosCatalogoAtivos.value = []
+    falhaErrosCatalogo.value = 'Não foi possível carregar os erros do catálogo.'
   } finally {
-    carregandoCategorias.value = false
+    carregandoErrosCatalogo.value = false
   }
+}
+
+async function carregarDitadoEmEdicao() {
+  if (!modoEdicao.value) return
+  carregando.value = true
+  try {
+    const ditado = await ditadoService.visualizar(ditadoId.value)
+    ditadoEmEdicao = ditado
+    formDados.value = {
+      titulo: ditado.titulo || '',
+      descricao: ditado.descricao || '',
+      textoComMarcacoes: ditado.textoComMarcacoes ?? (ditado.segmentos || [])
+        .slice().sort((a, b) => a.ordem - b.ordem)
+        .map(segmento => segmento.tipo === 'Lacuna' ? `[${segmento.conteudo}]` : segmento.conteudo)
+        .join(''),
+      erroCatalogoIds: obterIdsErrosSelecionados(ditado)
+    }
+    selecaoErrosBloqueada.value = possuiRespostas(ditado)
+    tinhaSelecaoDeErros.value = formDados.value.erroCatalogoIds.length > 0
+    if (ditado.audioBase64) audioGravado.value = getAudioSrc(ditado.audioBase64)
+    alteracoesNaoSalvas.value = false
+  } catch (erro) {
+    erroForm.value = mensagemErroDitado(erro, 'carregar o ditado')
+  } finally {
+    carregando.value = false
+  }
+}
+
+function obterIdsErrosSelecionados(ditado) {
+  const selecionados = ditado.errosCatalogo || ditado.errosSelecionados || []
+  if (Array.isArray(selecionados)) {
+    return selecionados.map(erro => typeof erro === 'object' ? erro.id : erro).filter(Boolean)
+  }
+  return Array.isArray(ditado.erroCatalogoIds) ? ditado.erroCatalogoIds : []
+}
+
+function possuiRespostas(ditado) {
+  // Contrato vigente: o backend calcula este indicador com RespostaDitados.Any().
+  if (ditado.possuiRespostas === true) return true
+  // Compatibilidade com respostas de versões anteriores do endpoint.
+  return ditado.temRespostas === true ||
+    Number(ditado.quantidadeRespostas || ditado.totalRespostas || 0) > 0 ||
+    (Array.isArray(ditado.respostas) && ditado.respostas.length > 0) ||
+    (Array.isArray(ditado.respostasDitados) && ditado.respostasDitados.length > 0)
 }
 
 // Observar alterações no formulário
@@ -498,7 +652,7 @@ function reiniciarGravacao() {
 
 async function salvarDitado() {
   const { valid } = await formDitado.value.validate()
-  if (!valid) {
+  if (!valid || carregandoEscopo.value) {
     mostrarSnackbar('Por favor, preencha todos os campos obrigatórios', 'warning')
     return
   }
@@ -506,6 +660,13 @@ async function salvarDitado() {
   // Validar campos obrigatórios manualmente
   if (!formDados.value.titulo || !formDados.value.textoComMarcacoes) {
     mostrarSnackbar('Por favor, preencha o título e o ditado', 'warning')
+    return
+  }
+
+  if ((!modoEdicao.value || (tinhaSelecaoDeErros.value && !selecaoErrosBloqueada.value)) &&
+      formDados.value.erroCatalogoIds.length === 0) {
+    erroForm.value = 'Selecione pelo menos um erro do catálogo para salvar o ditado.'
+    mostrarSnackbar('Selecione pelo menos um erro do catálogo', 'warning')
     return
   }
 
@@ -521,13 +682,26 @@ async function salvarDitado() {
   try {
     const dados = {
       titulo: formDados.value.titulo,
-      descricao: formDados.value.descricao || '',
-      textoComMarcacoes: formDados.value.textoComMarcacoes,
-      categoriaIds: formDados.value.categoriaIds
+      descricao: formDados.value.descricao || ''
+    }
+
+    const idsOriginais = modoEdicao.value ? obterIdsErrosSelecionados(ditadoEmEdicao || {}) : []
+    const selecaoAlterada = formDados.value.erroCatalogoIds.length !== idsOriginais.length ||
+      formDados.value.erroCatalogoIds.some(id => !idsOriginais.includes(id))
+    if (!modoEdicao.value || (!selecaoErrosBloqueada.value && selecaoAlterada)) {
+      dados.erroCatalogoIds = formDados.value.erroCatalogoIds
+    }
+    if (nivelPublicacao.value) {
+      dados.visibilidade = {
+        nivel: nivelPublicacao.value,
+        escolaId: nivelPublicacao.value >= 2 ? escolaPublicacao.value : null,
+        turmaIds: nivelPublicacao.value === 3 ? turmasPublicacao.value : []
+      }
     }
 
     // Adicionar áudio da gravação
-    if (audioGravado.value) {
+    if (!modoEdicao.value) {
+      dados.textoComMarcacoes = formDados.value.textoComMarcacoes
       const base64Audio = audioGravado.value.split(',')[1]
       dados.audioBase64 = base64Audio
       console.log('Tamanho do áudio em base64:', base64Audio.length, 'caracteres')
@@ -538,8 +712,9 @@ async function salvarDitado() {
       audioBase64: dados.audioBase64 ? `[${dados.audioBase64.length} caracteres]` : 'não definido'
     })
 
-    await ditadoService.criar(dados)
-    mostrarSnackbar('Ditado cadastrado com sucesso!', 'success')
+    if (modoEdicao.value) await ditadoService.atualizar(ditadoId.value, dados)
+    else await ditadoService.criar(dados)
+    mostrarSnackbar(modoEdicao.value ? 'Ditado atualizado com sucesso!' : 'Ditado cadastrado com sucesso!', 'success')
     
     setTimeout(() => {
       router.push('/ditados')
@@ -547,22 +722,32 @@ async function salvarDitado() {
   } catch (erro) {
     console.error('Erro ao salvar ditado:', erro)
     
-    if (erro.response?.data?.errors) {
-      const erros = erro.response.data.errors
-      const mensagensErro = Object.values(erros).flat().join(', ')
-      erroForm.value = mensagensErro
-    } else if (erro.response?.data?.message || erro.response?.data?.title) {
-      erroForm.value = erro.response?.data?.message || erro.response?.data?.title
-    } else if (erro.message) {
-      erroForm.value = `Erro de rede: ${erro.message}. Verifique sua conexão com a internet.`
-    } else {
-      erroForm.value = 'Erro desconhecido ao salvar ditado'
-    }
+    erroForm.value = mensagemErroDitado(erro, modoEdicao.value ? 'atualizar o ditado' : 'cadastrar o ditado')
     
     mostrarSnackbar('Erro ao salvar ditado', 'error')
   } finally {
     salvando.value = false
   }
+}
+
+function mensagemErroDitado(erro, operacao) {
+  const status = erro.response?.status
+  const resposta = erro.response?.data
+  if (status === 403) return 'Você não tem permissão para alterar este ditado.'
+  if (status === 404) return 'Ditado não encontrado ou fora do seu escopo.'
+  const texto = resposta?.mensagem || resposta?.message || resposta?.title ||
+    (resposta?.errors ? Object.values(resposta.errors).flat().join(', ') : '')
+  const normalizado = String(texto || '').toLocaleLowerCase()
+  if (normalizado.includes('resposta') && normalizado.includes('erro')) {
+    selecaoErrosBloqueada.value = true
+    return 'A seleção de erros não pode ser alterada porque o ditado já recebeu respostas.'
+  }
+  return texto || (erro.message ? `Erro de rede ao ${operacao}. Verifique sua conexão com a internet.` : `Não foi possível ${operacao}.`)
+}
+
+function getAudioSrc(base64) {
+  if (!base64) return ''
+  return base64.startsWith('data:audio') ? base64 : `data:audio/mp3;base64,${base64}`
 }
 
 function cancelar() {

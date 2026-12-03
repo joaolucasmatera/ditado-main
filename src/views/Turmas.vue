@@ -92,6 +92,7 @@
                 <v-btn
                   v-bind="props"
                   icon="mdi-account-cog"
+                  aria-label="Gerenciar alunos"
                   size="small"
                   variant="text"
                   color="info"
@@ -104,10 +105,24 @@
                 <v-btn
                   v-bind="props"
                   icon="mdi-eye"
+                  aria-label="Visualizar detalhes"
                   size="small"
                   variant="text"
                   color="primary"
                   @click="visualizarTurma(item)"
+                />
+              </template>
+            </v-tooltip>
+            <v-tooltip text="Ver ditados atribuídos" location="top">
+              <template v-slot:activator="{ props }">
+                <v-btn
+                  v-bind="props"
+                  icon="mdi-file-document-multiple"
+                  aria-label="Ver ditados atribuídos"
+                  size="small"
+                  variant="text"
+                  color="primary"
+                  @click="abrirDitadosTurma(item)"
                 />
               </template>
             </v-tooltip>
@@ -116,6 +131,7 @@
                 <v-btn
                   v-bind="props"
                   icon="mdi-pencil"
+                  aria-label="Editar turma"
                   size="small"
                   variant="text"
                   color="warning"
@@ -128,6 +144,7 @@
                 <v-btn
                   v-bind="props"
                   icon="mdi-delete"
+                  aria-label="Excluir turma"
                   size="small"
                   variant="text"
                   color="error"
@@ -182,40 +199,11 @@
 
         <v-card-text class="pa-6">
           <v-form ref="formTurma">
-            <v-text-field
-              v-model="formDados.nome"
-              label="Nome da Turma"
-              placeholder="Ex: 5º Ano A"
-              variant="outlined"
-              density="comfortable"
-              :rules="[regras.obrigatorio]"
-              class="mb-4"
+            <CamposObrigatoriosTurma
+              v-model:nome="formDados.nome"
+              v-model:serie="formDados.serie"
+              v-model:ano-letivo="formDados.anoLetivo"
             />
-
-            <v-row class="mb-4">
-              <v-col cols="12" sm="6">
-                <v-select
-                  v-model="formDados.serie"
-                  label="Ano"
-                  :items="[1, 2, 3, 4, 5, 6, 7, 8, 9]"
-                  variant="outlined"
-                  density="comfortable"
-                  :rules="[regras.obrigatorio]"
-                  hide-details="auto"
-                />
-              </v-col>
-              <v-col cols="12" sm="6">
-                <v-text-field
-                  v-model.number="formDados.anoLetivo"
-                  label="Ano Letivo"
-                  type="number"
-                  variant="outlined"
-                  density="comfortable"
-                  :rules="[regras.obrigatorio]"
-                  hide-details="auto"
-                />
-              </v-col>
-            </v-row>
 
             <v-text-field
               v-model="formDados.semestre"
@@ -234,6 +222,19 @@
               density="comfortable"
               rows="3"
               class="mb-4"
+            />
+            <v-autocomplete
+              v-model="formDados.coprofessoresIds"
+              :items="opcoesCoprofessores"
+              :loading="carregandoCoprofessores"
+              :disabled="!coprofessoresCarregados"
+              item-title="nome"
+              item-value="id"
+              label="Coprofessores"
+              multiple
+              chips
+              closable-chips
+              variant="outlined"
             />
           </v-form>
         </v-card-text>
@@ -345,6 +346,37 @@
             </v-icon>
             <p class="text-grey-darken-1">Nenhum aluno na turma</p>
           </div>
+        </v-card-text>
+      </v-card>
+    </v-dialog>
+
+    <!-- Dialog Ditados atribuídos -->
+    <v-dialog v-model="dialogDitados" max-width="600" @keydown.esc="dialogDitados = false">
+      <v-card>
+        <v-card-title class="bg-primary text-white pa-4 d-flex align-center justify-space-between">
+          <div class="d-flex align-center">
+            <v-icon class="mr-2">mdi-file-document-multiple</v-icon>
+            Ditados — {{ turmaDitadosSelecionada?.nome }}
+          </div>
+          <v-btn icon="mdi-close" variant="text" color="white" @click="dialogDitados = false" />
+        </v-card-title>
+        <v-card-text class="pa-4">
+          <v-progress-linear v-if="carregandoDitados" indeterminate color="primary" class="mb-4" />
+          <v-alert v-else-if="erroDitados" type="error" variant="tonal" class="mb-0">
+            Não foi possível carregar os ditados desta turma.
+          </v-alert>
+          <v-list v-else-if="ditadosDaTurma.length" lines="two" border rounded>
+            <v-list-item
+              v-for="ditado in ditadosDaTurma"
+              :key="ditado.id || ditado.ditadoId"
+              :title="ditado.titulo || ditado.ditadoTitulo"
+              :subtitle="ditado.dataLimite ? `Prazo: ${formatarData(ditado.dataLimite)}` : 'Sem prazo definido'"
+              @click="abrirResultadosDitado(turmaDitadosSelecionada, ditado)"
+            >
+              <template #prepend><v-icon color="primary">mdi-arrow-right-circle</v-icon></template>
+            </v-list-item>
+          </v-list>
+          <p v-else class="text-body-2 text-grey-darken-1 mb-0">Nenhum ditado atribuído a esta turma.</p>
         </v-card-text>
       </v-card>
     </v-dialog>
@@ -463,14 +495,15 @@
 
 <script setup>
 import { ref, computed, onMounted } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { turmaService } from '@/services/turmaService'
 import { ditadoService } from '@/services/ditadoService'
 import { usuarioService } from '@/services/usuarioService'
-import { categoriaService } from '@/services/categoriaService'
+import CamposObrigatoriosTurma from '@/components/CamposObrigatoriosTurma.vue'
 
 const router = useRouter()
+const route = useRoute()
 const authStore = useAuthStore()
 
 const turmas = ref([])
@@ -481,6 +514,9 @@ const salvando = ref(false)
 const deletando = ref(false)
 
 const formTurma = ref(null)
+const opcoesCoprofessores = ref([])
+const carregandoCoprofessores = ref(false)
+const coprofessoresCarregados = ref(false)
 const formDados = ref({
   nome: '',
   serie: null,
@@ -492,6 +528,7 @@ const formDados = ref({
 
 const dialogFormulario = ref(false)
 const dialogVisualizar = ref(false)
+const dialogDitados = ref(false)
 const dialogDelete = ref(false)
 const dialogRemoverMembro = ref(false)
 const editando = ref(false)
@@ -501,14 +538,18 @@ const turmaSelecionada = ref(null)
 const membroSelecionado = ref(null)
 const membros = ref([])
 const ditadosTurma = ref([])
+const ditadosDaTurma = ref([])
+const turmaDitadosSelecionada = ref(null)
+const carregandoDitados = ref(false)
+const erroDitados = ref(false)
 const solicitacoesPendentes = ref([])
 const alunosDisponiveis = ref([])
 const alunosSelecionados = ref([])
 const dialogAdicionarAlunos = ref(false)
 const adicionandoAlunos = ref(false)
 const todosOsAlunos = ref([])
+const contextosEscolares = ref([])
 
-const categorias = ref([])
 
 const snackbar = ref({
   show: false,
@@ -525,17 +566,26 @@ const headers = [
   { title: 'Ações', key: 'acoes', sortable: false, align: 'center' }
 ]
 
-const regras = {
-  obrigatorio: v => (v !== null && v !== undefined && v !== '') || 'Campo obrigatório'
-}
-
 onMounted(async () => {
   await Promise.all([
-    carregarTurmas(),
-    carregarCategorias(),
-    carregarTodosAlunos()
+    carregarTurmas().then(() => {
+      const turma = turmas.value.find(item => String(item.id) === route.query.turmaId)
+      if (turma) return visualizarTurma(turma)
+    }),
+    carregarTodosAlunos(),
+    carregarContextosEscolares()
   ])
 })
+
+async function carregarContextosEscolares() {
+  if (authStore.ehAluno) return
+  try {
+    contextosEscolares.value = await usuarioService.listarContextosEscolares()
+  } catch (erro) {
+    console.error('Erro ao carregar contexto escolar:', erro)
+    contextosEscolares.value = []
+  }
+}
 
 async function carregarTurmas() {
   carregando.value = true
@@ -575,14 +625,6 @@ function filtrarTurmas() {
   turmasFiltradas.value = resultado
 }
 
-async function carregarCategorias() {
-  try {
-    categorias.value = await categoriaService.listarTodas()
-  } catch (erro) {
-    console.error('Erro ao carregar categorias:', erro)
-  }
-}
-
 function abrirFormulario() {
   editando.value = false
   formDados.value = {
@@ -591,9 +633,11 @@ function abrirFormulario() {
     anoLetivo: new Date().getFullYear(),
     semestre: '',
     descricao: '',
-    alunosIds: []
+    alunosIds: [],
+    coprofessoresIds: []
   }
   dialogFormulario.value = true
+  carregarCoprofessores(authStore.usuario.id)
 }
 
 function editarTurma(turma) {
@@ -604,10 +648,30 @@ function editarTurma(turma) {
     anoLetivo: turma.anoLetivo,
     semestre: turma.semestre || '',
     descricao: turma.descricao || '',
-    alunosIds: turma.alunos?.map(a => a.id) || []
+    alunosIds: turma.alunos?.map(a => a.id) || [],
+    coprofessoresIds: [...(turma.coprofessoresIds || [])]
   }
   turmaSelecionada.value = turma
   dialogFormulario.value = true
+  carregarCoprofessores(turma.professorResponsavelId)
+}
+
+async function carregarCoprofessores(responsavelId) {
+  opcoesCoprofessores.value = []
+  coprofessoresCarregados.value = false
+  carregandoCoprofessores.value = true
+  const dados = formDados.value
+  try {
+    const usuarios = await usuarioService.listarTodos()
+    if (formDados.value !== dados) return
+    opcoesCoprofessores.value = usuarios.filter(u => u.id !== responsavelId &&
+      (dados.coprofessoresIds.includes(u.id) || (u.ativo && ['Professor', 'Administrador'].includes(u.tipo))))
+    coprofessoresCarregados.value = true
+  } catch {
+    if (formDados.value === dados) mostrarSnackbar('Não foi possível carregar os coprofessores.', 'error')
+  } finally {
+    if (formDados.value === dados) carregandoCoprofessores.value = false
+  }
 }
 
 async function salvarTurma() {
@@ -624,11 +688,16 @@ async function salvarTurma() {
         anoLetivo: formDados.value.anoLetivo,
         semestre: formDados.value.semestre || null,
         descricao: formDados.value.descricao || null,
-        alunosIds: formDados.value.alunosIds
+        ...(coprofessoresCarregados.value && { coprofessoresIds: formDados.value.coprofessoresIds })
       })
       mostrarSnackbar('Turma atualizada com sucesso!', 'success')
     } else {
       // Criar nova turma
+      const escolaId = contextosEscolares.value[0]?.escolaId
+      if (!escolaId) {
+        mostrarSnackbar('Não foi possível identificar a escola ativa para criar a turma.', 'error')
+        return
+      }
       await turmaService.criar({
         nome: formDados.value.nome,
         serie: formDados.value.serie,
@@ -636,6 +705,8 @@ async function salvarTurma() {
         semestre: formDados.value.semestre || null,
         descricao: formDados.value.descricao || null,
         professorResponsavelId: authStore.usuario.id,
+        escolaId,
+        coprofessoresIds: formDados.value.coprofessoresIds,
         alunosIds: formDados.value.alunosIds
       })
       mostrarSnackbar('Turma criada com sucesso!', 'success')
@@ -644,7 +715,7 @@ async function salvarTurma() {
     await carregarTurmas()
   } catch (erro) {
     console.error('Erro ao salvar turma:', erro)
-    mostrarSnackbar('Erro ao salvar turma', 'error')
+    mostrarSnackbar(erro.response?.data?.mensagem || erro.response?.data?.title || 'Erro ao salvar turma', 'error')
   } finally {
     salvando.value = false
   }
@@ -668,6 +739,35 @@ async function visualizarTurma(turma) {
   turmaSelecionada.value = turma
   dialogVisualizar.value = true
   await carregarDetalhesTurma(turma.id)
+}
+
+async function abrirDitadosTurma(turma) {
+  turmaDitadosSelecionada.value = turma
+  ditadosDaTurma.value = []
+  erroDitados.value = false
+  carregandoDitados.value = true
+  dialogDitados.value = true
+  try {
+    const atribuicoes = await ditadoService.listarMeusDitadosAtribuidos()
+    ditadosDaTurma.value = atribuicoes
+      .filter(ditado => Number(ditado.turmaId) === Number(turma.id))
+      .map(ditado => ({
+        id: ditado.ditadoId,
+        titulo: ditado.ditadoTitulo,
+        descricao: ditado.ditadoDescricao,
+        dataLimite: ditado.dataLimite
+      }))
+  } catch {
+    erroDitados.value = true
+  } finally {
+    carregandoDitados.value = false
+  }
+}
+
+function abrirResultadosDitado(turma, ditado) {
+  const ditadoId = ditado.id ?? ditado.ditadoId
+  if (!turma?.id || !ditadoId) return
+  router.push({ name: 'ResultadosDitadoProfessor', params: { turmaId: turma.id, ditadoId } })
 }
 
 async function carregarDetalhesTurma(turmaId) {
@@ -865,10 +965,6 @@ async function confirmarAdicionarAlunos() {
   }
 }
 
-function getNomeCategoria(categoriaId) {
-  const categoria = categorias.value.find(c => c.id === categoriaId)
-  return categoria ? categoria.nome : 'Desconhecida'
-}
 </script>
 
 <style scoped>

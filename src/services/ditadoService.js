@@ -1,6 +1,10 @@
 import api from './api'
 
 export const ditadoService = {
+  async obterMeuResultado(tentativaId) {
+    const response = await api.get(`/Alunos/tentativas/${tentativaId}/resultado`)
+    return response.data
+  },
   async listarTodos() {
     try {
       const response = await api.get('/Ditados')
@@ -57,6 +61,21 @@ export const ditadoService = {
     }
   },
 
+  async obterPainelProfessor(params) {
+    try {
+      const response = await api.get('/Professores/painel', { params })
+      return response.data
+    } catch (erro) {
+      console.error('Erro ao carregar painel do professor:', erro.response?.data || erro)
+      throw erro
+    }
+  },
+
+  async gerarFeedbackProfessor() {
+    const response = await api.post('/Professores/painel/feedback', null, { timeout: 65000 })
+    return response.data
+  },
+
   async buscarPorId(id) {
     try {
       const response = await api.get(`/Ditados/${id}`)
@@ -85,6 +104,10 @@ export const ditadoService = {
       console.error('Erro ao criar ditado:', erro.response?.data || erro)
       throw erro
     }
+  },
+
+  async publicarParaTurma(ditadoId, escolaId, turmaId) {
+    await api.post(`/Ditados/${ditadoId}/visibilidade`, { nivel: 3, escolaId, turmaIds: [turmaId] })
   },
 
   async atualizar(id, dados) {
@@ -147,14 +170,9 @@ export const ditadoService = {
     }
   },
 
-  async buscarResultadoAlunoDetalhado(turmaId, alunoId, ditadoId) {
-    try {
-      const response = await api.get(`/Professores/turmas/${turmaId}/alunos/${alunoId}/ditados/${ditadoId}/resultado`)
-      return response.data
-    } catch (erro) {
-      console.error("Erro ao buscar resultado detalhado do aluno:", erro.response?.data || erro)
-      throw erro
-    }
+  async buscarTentativasAlunoProfessor(turmaId, alunoId, ditadoId) {
+    const response = await api.get(`/Professores/turmas/${turmaId}/alunos/${alunoId}/ditados/${ditadoId}/tentativas`)
+    return response.data
   }
 
 }

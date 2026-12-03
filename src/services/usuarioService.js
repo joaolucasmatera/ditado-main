@@ -70,20 +70,29 @@ function normalizarUsuario(usuario) {
 export const usuarioService = {
   // LOGIN
   async login(login, senha) {
-    try {
-      const response = await api.post('/Usuarios/login', { login, senha })
-      const dados = response.data || {}
-
-      if (dados.usuario) {
-        dados.usuario = normalizarUsuario(dados.usuario)
-      }
-
-      return dados
-    } catch (erro) {
-      console.error('Erro no login:', erro.response?.data || erro)
-      throw erro
-    }
+    const response = await api.post('/Usuarios/login', { login, senha }, { autenticacaoPublica: true })
+    const dados = response.data || {}
+    if (dados.usuario) dados.usuario = normalizarUsuario(dados.usuario)
+    return dados
   },
+
+  async loginAluno(matriculaOuCodigo, pin) {
+    const response = await api.post('/Usuarios/login-aluno', { matriculaOuCodigo, pin }, { autenticacaoPublica: true })
+    const dados = response.data || {}
+    if (dados.usuario) dados.usuario = normalizarUsuario(dados.usuario)
+    return dados
+  },
+
+  async configurarPrimeiroAcessoAluno(matriculaOuCodigo, pin) {
+    const response = await api.post('/Usuarios/primeiro-acesso-aluno', { matriculaOuCodigo, pin }, { autenticacaoPublica: true })
+    return response.data
+  },
+
+  async verificarPrimeiroAcessoAluno(matriculaOuCodigo) {
+    const response = await api.post('/Usuarios/primeiro-acesso-aluno/verificar', { matriculaOuCodigo }, { autenticacaoPublica: true })
+    return response.data
+  },
+
 
   // CADASTRO - Auto-cadastro como Aluno
   async solicitarAcesso(dados) {
@@ -100,6 +109,33 @@ export const usuarioService = {
       console.error('Erro ao solicitar acesso:', erro.response?.data || erro)
       throw erro
     }
+  },
+
+  async cadastrarProfessor(dados) {
+    const response = await api.post('/Usuarios/cadastro-professor', dados)
+    return response.data
+  },
+
+  async listarEscolasDisponiveis() {
+    const response = await api.get('/Usuarios/escolas-disponiveis')
+    return response.data || []
+  },
+
+  async solicitarAcessoAluno(dados) {
+    const response = await api.post('/Usuarios/solicitar-acesso-aluno', dados)
+    return response.data
+  },
+
+  async cadastrarAlunoManual(dados) {
+    const response = await api.post('/Usuarios/alunos-manual', dados)
+    return response.data
+  },
+
+  async importarAlunosPreview(arquivo) {
+    const form = new FormData()
+    form.append('arquivo', arquivo)
+    const response = await api.post('/Usuarios/importar-alunos/preview', form, { headers: { 'Content-Type': 'multipart/form-data' } })
+    return response.data
   },
 
   // CRIAR USUÁRIO (Admin only)
@@ -139,6 +175,11 @@ export const usuarioService = {
       console.error('Erro ao buscar usuário:', erro.response?.data || erro)
       throw erro
     }
+  },
+
+  async listarContextosEscolares() {
+    const response = await api.get('/Usuarios/contexto-escolar')
+    return Array.isArray(response.data) ? response.data : []
   },
 
   // ATUALIZAR USUÁRIO
@@ -186,6 +227,10 @@ export const usuarioService = {
       console.error('Erro ao aprovar acesso:', erro.response?.data || erro)
       throw erro
     }
+  },
+
+  async excluirSolicitacaoPendente(id) {
+    await api.delete(`/Usuarios/solicitacoes-pendentes/${id}`)
   },
 
   // BLOQUEAR USUÁRIO (Admin only)

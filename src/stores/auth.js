@@ -39,20 +39,25 @@ export const useAuthStore = defineStore('auth', () => {
   const ehAluno = computed(() => tipoUsuario.value === 'Aluno')
 
   async function login(login, senha) {
-    try {
-      const resposta = await usuarioService.login(login, senha)
-      token.value = resposta.token
-      usuario.value = resposta.usuario
-      
-      localStorage.setItem('token', resposta.token)
-      localStorage.setItem('usuario', JSON.stringify(resposta.usuario))
-      
-      return true
-    } catch (erro) {
-      console.error('Erro no login:', erro)
-      throw erro
-    }
+    const resposta = await usuarioService.login(login, senha)
+    definirUsuario(resposta.usuario, resposta.token)
+    return true
   }
+
+  async function loginAluno(matriculaOuCodigo, pin) {
+    const resposta = await usuarioService.loginAluno(matriculaOuCodigo, pin)
+    definirUsuario(resposta.usuario, resposta.token)
+    return true
+  }
+
+  async function configurarPrimeiroAcessoAluno(matriculaOuCodigo, pin) {
+    return usuarioService.configurarPrimeiroAcessoAluno(matriculaOuCodigo, pin)
+  }
+
+  async function verificarPrimeiroAcessoAluno(matriculaOuCodigo) {
+    return usuarioService.verificarPrimeiroAcessoAluno(matriculaOuCodigo)
+  }
+
 
   function logout() {
     token.value = null
@@ -89,6 +94,9 @@ export const useAuthStore = defineStore('auth', () => {
     ehProfessor,
     ehAluno,
     login,
+    loginAluno,
+    verificarPrimeiroAcessoAluno,
+    configurarPrimeiroAcessoAluno,
     logout,
     atualizarUsuario,
     definirUsuario

@@ -58,7 +58,7 @@
                 <div class="d-flex align-center justify-space-between">
                   <span>{{ turma.nome }}</span>
                   <v-chip color="white" text-color="primary" size="small">
-                    {{ turma.ditados?.length || 0 }} ditados
+                    {{ turma.ditadosCount }} {{ turma.ditadosCount === 1 ? 'ditado' : 'ditados' }}
                   </v-chip>
                 </div>
               </v-card-title>
@@ -80,7 +80,7 @@
                 <div class="d-flex align-center gap-2">
                   <v-icon size="small" color="grey-darken-1">mdi-account-multiple</v-icon>
                   <span class="text-caption text-grey-darken-1">
-                    {{ turma.totalAlunos || 0 }} alunos
+                    {{ turma.alunosCount }} {{ turma.alunosCount === 1 ? 'aluno' : 'alunos' }}
                   </span>
                 </div>
               </v-card-text>
@@ -147,18 +147,6 @@
                         {{ ditado.descricao || 'Sem descrição' }}
                       </p>
 
-                      <!-- Categorias -->
-                      <div v-if="ditado.categoriasNomes && ditado.categoriasNomes.length > 0" class="d-flex gap-1 flex-wrap mb-2">
-                        <v-chip
-                          v-for="catNome in ditado.categoriasNomes"
-                          :key="catNome"
-                          size="x-small"
-                          variant="outlined"
-                          color="secondary"
-                        >
-                          {{ catNome }}
-                        </v-chip>
-                      </div>
                     </div>
                   </div>
 
@@ -191,17 +179,7 @@
 
                 </v-card-text>
                 
-                <v-card-actions class="pa-4 pt-0">
-                  <v-btn
-                    block
-                    :color="ditado.status?.jaTentou ? 'secondary' : 'primary'"
-                    variant="flat"
-                    prepend-icon="mdi-play"
-                    @click="iniciarDitado(ditado)"
-                  >
-                    {{ ditado.status?.jaTentou ? 'Tentar Novamente' : 'Iniciar Ditado' }}
-                  </v-btn>
-                </v-card-actions>
+                <AcoesDitadoAluno :ditado-id="ditado.ditadoId || ditado.id" :ja-tentou="ditado.status?.jaTentou" />
               </v-card>
             </v-col>
           </v-row>
@@ -218,13 +196,11 @@
 
 <script setup>
 import { ref, onMounted } from 'vue'
-import { useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { turmaService } from '@/services/turmaService'
 import { alunoService } from '@/services/alunoService'
-import { categoriaService } from '@/services/categoriaService'
+import AcoesDitadoAluno from '@/components/AcoesDitadoAluno.vue'
 
-const router = useRouter()
 const authStore = useAuthStore()
 
 const minhasTurmas = ref([])
@@ -232,7 +208,6 @@ const solicitacoesPendentes = ref([])
 const ditadosTurma = ref([])
 const carregando = ref(false)
 
-const categorias = ref([])
 
 const abaAtiva = ref('turmas')
 const dialogDitados = ref(false)
@@ -257,8 +232,7 @@ async function carregarDados() {
   try {
     await Promise.all([
       carregarMinhasTurmas(),
-      carregarSolicitacoesPendentes(),
-      carregarCategorias()
+      carregarSolicitacoesPendentes()
     ])
   } catch (erro) {
     console.error('Erro ao carregar dados:', erro)
@@ -268,13 +242,7 @@ async function carregarDados() {
   }
 }
 
-async function carregarCategorias() {
-  try {
-    categorias.value = await categoriaService.listarTodas()
-  } catch (erro) {
-    console.error('Erro ao carregar categorias:', erro)
-  }
-}async function carregarMinhasTurmas() {
+async function carregarMinhasTurmas() {
   try {
     // Obter o ID do aluno logado atualmente
     const alunoId = authStore.usuario?.id
@@ -285,8 +253,20 @@ async function carregarCategorias() {
       return
     }
     // Chamar a função da API que retorna apenas as turmas do aluno
-    const turmas = await turmaService.listarDosAlunos(alunoId)
-    minhasTurmas.value = turmas
+    const [turmas, meusDitados] = await Promise.all([
+      turmaService.listarDosAlunos(alunoId),
+      alunoService.listarMeusDitados()
+    ])
+    minhasTurmas.value = turmas.map(turma => {
+      const ditadosDaTurma = meusDitados.filter(ditado =>
+        ditado.turmas?.some(vinculo => Number(vinculo.turmaId) === Number(turma.id))
+      )
+      return {
+        ...turma,
+        ditadosCount: ditadosDaTurma.length,
+        alunosCount: turma.alunos?.length ?? turma.totalAlunos ?? turma.quantidadeAlunos ?? 0
+      }
+    })
   } catch (erro) {
     console.error('Erro ao carregar minhas turmas:', erro)
     mostrarSnackbar('Erro ao carregar turmas', 'error')
@@ -318,12 +298,6 @@ async function abrirDitadosTurma(turma) {
 
 function selecionarTurma(turma) {
   abrirDitadosTurma(turma)
-}
-
-function iniciarDitado(ditado) {
-  // A API retorna ditadoId ao invés de id
-  const id = ditado.ditadoId || ditado.id
-  router.push(`/realizar-ditado/${id}`)
 }
 
 function formatarData(data) {

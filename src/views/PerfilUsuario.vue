@@ -36,8 +36,8 @@
               />
             </v-col>
 
-            <!-- Email -->
-            <v-col cols="12">
+            <!-- Login técnico: não é exibido para alunos -->
+            <v-col v-if="!authStore.ehAluno" cols="12">
               <label class="text-body-2 text-grey-darken-2 mb-2 d-block">
                 Email
               </label>
@@ -55,17 +55,19 @@
             <!-- Divisor -->
             <v-col cols="12">
               <v-divider class="my-2 my-md-4"></v-divider>
-              <h3 class="text-body-1 text-md-h6 font-weight-bold mb-3 mb-md-4">Alterar Senha</h3>
+              <h3 class="text-body-1 text-md-h6 font-weight-bold mb-3 mb-md-4">
+                {{ authStore.ehAluno ? 'Alterar PIN' : 'Alterar Senha' }}
+              </h3>
             </v-col>
 
             <!-- Nova Senha -->
             <v-col cols="12" md="6">
               <label class="text-body-2 text-grey-darken-2 mb-2 d-block">
-                Nova senha
+                {{ authStore.ehAluno ? 'Novo PIN' : 'Nova senha' }}
               </label>
               <v-text-field
                 v-model="novaSenha"
-                placeholder="Deixe em branco para não alterar"
+                :placeholder="authStore.ehAluno ? 'Deixe em branco para não alterar' : 'Deixe em branco para não alterar'"
                 :type="mostrarSenha ? 'text' : 'password'"
                 variant="outlined"
                 density="comfortable"
@@ -79,11 +81,11 @@
             <!-- Confirmar Senha -->
             <v-col cols="12" md="6">
               <label class="text-body-2 text-grey-darken-2 mb-2 d-block">
-                Confirmar nova senha
+                {{ authStore.ehAluno ? 'Confirmar novo PIN' : 'Confirmar nova senha' }}
               </label>
               <v-text-field
                 v-model="confirmarNovaSenha"
-                placeholder="Confirme a nova senha"
+                :placeholder="authStore.ehAluno ? 'Confirme o novo PIN' : 'Confirme a nova senha'"
                 :type="mostrarConfirmarSenha ? 'text' : 'password'"
                 variant="outlined"
                 density="comfortable"
