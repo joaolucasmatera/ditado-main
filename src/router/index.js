@@ -49,6 +49,18 @@ const routes = [
         meta: { requerTipo: ['Professor', 'Administrador'] }
       },
       {
+        path: '/relatorios/turmas/:turmaId',
+        name: 'RelatorioTurmaProfessor',
+        component: () => import('@/views/RelatoriosProfessor.vue'),
+        meta: { requerTipo: ['Professor', 'Administrador'] }
+      },
+      {
+        path: '/relatorios/aluno/:turmaId/:alunoId',
+        name: 'RelatorioAlunoProfessor',
+        component: () => import('@/views/RelatoriosProfessor.vue'),
+        meta: { requerTipo: ['Professor', 'Administrador'] }
+      },
+      {
         path: '/ditados',
         name: 'Ditados',
         component: () => import('@/views/Ditados.vue'),
