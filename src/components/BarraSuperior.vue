@@ -33,6 +33,8 @@ const tituloPagina = computed(() => {
     'MinhasTurmas': 'Minhas Turmas',
     'ResultadoAluno': 'Resultado do ditado',
     'RelatoriosProfessor': 'Relatórios',
+    'RelatorioTurmaProfessor': 'Relatórios',
+    'RelatorioAlunoProfessor': 'Relatórios',
     'CadastroDitado': 'Cadastro de Ditado'
   }
   return titulos[route.name] || 'Início'

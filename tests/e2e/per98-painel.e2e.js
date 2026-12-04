@@ -27,9 +27,39 @@ async function configurarMock(page, payload, { falharPrimeira = false, antesDaFa
       }
       return route.fulfill({ json: feedbackSalvo });
     }
+    if (path.endsWith('/Professores/painel/respostas')) {
+      assert.equal(url.searchParams.get('de'), '2026-09-01');
+      assert.equal(url.searchParams.get('ate'), '2026-09-07');
+      assert.equal(url.searchParams.get('turmaId'), '10');
+      return route.fulfill({ json: { temMais: false, respostas: [
+        { id: 1, turma: '5º Ano A', aluno: 'Ana', ditado: 'Ditado de revisão', data: '2026-09-02T00:00:00Z',
+          esperada: 'janela', fornecida: 'ganela', correta: false, ausente: false }
+      ] } });
+    }
     if (path.endsWith('/Professores/painel')) {
+      const ordem = url.searchParams.get('ordenarPalavras');
+      const palavrasOrdenadas = ordem === 'palavra' ? [...payload.palavras].reverse() : payload.palavras;
       if (falharPrimeira && chamadas.get(path) === 1) return route.fulfill({ status: 503, json: { mensagem: 'indisponível' } });
       const agrupamento = url.searchParams.get('agrupamento');
+      if (url.searchParams.get('turmaId') === '10') {
+        const aluno = url.searchParams.get('alunoId');
+        if (aluno && aluno !== '1') return route.fulfill({ status: 404, json: {} });
+        const serie = agrupamento === 'mes' ? payload.evolucao.slice(0, 1) : payload.evolucao;
+        return route.fulfill({ json: {
+          ...payload, palavras: palavrasOrdenadas, nomeAluno: aluno ? 'Ana' : null,
+          turmas: [{ turmaId: 10, turmaNome: '5º Ano A' }], alunosComDitado: 3, alunosAcompanhados: 4,
+          acertoReferencia: 71, respostasReferencia: 1500,
+          categoriasReferencia: aluno ? [...payload.categorias, {
+            codigo: 'NASALIZACAO', nome: 'Nasalização', ocorrencias: 2
+          }] : payload.categorias,
+          evolucao: aluno ? serie.slice(-1) : serie,
+          evolucaoReferencia: aluno || agrupamento === 'mes' ? serie.map(p => ({ ...p, acertoMedio: 71 })) : serie,
+          ditadosPrevistos: 1, ditados: [{
+            ditadoId: 2, titulo: 'Ditado de revisão', data: '2026-11-24T12:00:00Z',
+            categorias: ['Ortografia'], nota: 78, erros: 2, lacunas: 10, melhorTentativaId: 5
+          }]
+        } });
+      }
       if (agrupamento === 'dia') return route.fulfill({ json: { ...payload, evolucao: [
         payload.evolucao[0], payload.evolucao[1],
         { periodo: '2026-10-07T00:00:00Z', acertoMedio: 0, respostasAvaliadas: 12 },
@@ -43,7 +73,21 @@ async function configurarMock(page, payload, { falharPrimeira = false, antesDaFa
       } });
       return route.fulfill({ json: { ...payload, feedback: feedbackSalvo } });
     }
+    if (path.endsWith('/Professores/turmas/10/ditados/2/resultados') && url.searchParams.size === 0) {
+      return route.fulfill({ json: {
+        turmaId: 10, ditadoId: 2, ditadoTitulo: 'Ditado de revisão', alunosQueFizeram: 1,
+        totalAlunos: 1, percentualConclusao: 100, notaMedia: 78, errosPorTipo: [], errosPorPalavra: [],
+        alunos: [{ alunoId: 1, nome: 'Ana', fez: true, nota: 78, numeroTentativas: 2 }]
+      } });
+    }
+    if (path.endsWith('/Professores/turmas/10/alunos/1/ditados/2/tentativas')) {
+      return route.fulfill({ json: [
+        { dataRealizacao: '2026-11-25T12:00:00Z', resultado: { respostaDitadoId: 6, nota: 50, acertos: 5, totalLacunas: 10, detalhes: [] } },
+        { dataRealizacao: '2026-11-24T12:00:00Z', resultado: { respostaDitadoId: 5, nota: 78, acertos: 8, totalLacunas: 10, detalhes: [] } }
+      ] });
+    }
     if (path.endsWith('/Professores/meus-ditados-atribuidos')) {
+      if (url.searchParams.get('turmaId') === '11') return route.fulfill({ json: [] });
       return route.fulfill({ json: [{
         turmaId: 10, turmaNome: '5º Ano A', ditadoId: 2, ditadoTitulo: 'Ditado de revisão',
         dataLimite: '2026-12-01T12:00:00Z', vencido: false, alunosQueFizeram: 3,
@@ -93,6 +137,10 @@ async function run() {
       { periodo: '2026-10-06T00:00:00Z', acertoMedio: 78, respostasAvaliadas: 500 },
       { periodo: '2026-10-13T00:00:00Z', acertoMedio: 80, respostasAvaliadas: 186 }
     ],
+    turmas: [
+      { turmaId: 10, turmaNome: '5º Ano A', alunosAcompanhados: 4, totalTentativas: 12, ditadosAtribuidos: 1, acertoMedio: 78 },
+      { turmaId: 11, turmaNome: 'Turma sem respostas', alunosAcompanhados: 0, totalTentativas: 0, ditadosAtribuidos: 0, acertoMedio: null }
+    ],
     alunos: [{ turmaId: 10, alunoId: 1, nome: 'Ana', turmaNome: '5º Ano A', acertoMedio: 78, ultimoDitado: '2026-11-24T12:00:00Z' }],
     temMaisAlunos: true,
     erros: [
@@ -105,7 +153,8 @@ async function run() {
       { codigo: 'ACENTUACAO', nome: 'Acentuação', ocorrencias: 1, respostasAvaliadas: 986 },
       { codigo: 'CONCORDANCIA', nome: 'Concordância verbal', ocorrencias: 2, respostasAvaliadas: 986 }
     ],
-    palavras: [{ palavra: 'necessário', erros: 6, avaliacoes: 24, percentualErros: 25 }]
+    palavras: [{ palavra: 'necessário', erros: 6, avaliacoes: 24, percentualErros: 25 },
+      { palavra: 'café', erros: 1, avaliacoes: 2, percentualErros: 50 }]
   };
   try {
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, serviceWorkers: 'block' });
@@ -135,17 +184,28 @@ async function run() {
     await expect(page).toHaveURL(/\/relatorios$/);
     await expect(page.getByRole('heading', { name: 'Relatórios', exact: true })).toBeVisible();
     await expect(page.getByText('Ditados por turma', { exact: true })).toHaveCount(0);
-    await expect(page.getByText('Turmas acompanhadas', { exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Turmas acompanhadas', exact: true })).toBeVisible();
+    const tabelaTurmas = page.getByRole('region', { name: 'Tabela de turmas acompanhadas' });
+    await expect(tabelaTurmas.getByRole('row').filter({ hasText: 'Turma sem respostas' }).getByRole('cell', { name: '—' })).toBeVisible();
     assert.equal(chamadas.get('/api/Professores/painel'), 1, 'uma chamada do painel em Relatórios');
     assert.equal(chamadas.get('/api/Professores/meus-ditados-atribuidos'), 1, 'Relatórios não consulta ditados por turma');
     await expect(page.getByText('126', { exact: true })).toBeVisible();
-    await expect(page.locator('.metricas').getByText('78%', { exact: true })).toBeVisible();
+    const turmaA = tabelaTurmas.getByRole('row').filter({ hasText: '5º Ano A' });
+    await expect(turmaA.getByRole('cell', { name: '12', exact: true })).toBeVisible();
+    const atribuidos = page.waitForResponse(response => new URL(response.url()).searchParams.get('turmaId') === '10' &&
+      new URL(response.url()).pathname.endsWith('/Professores/meus-ditados-atribuidos'));
+    await turmaA.getByText('Ver ditados', { exact: true }).click();
+    await atribuidos;
+    await expect(turmaA.getByRole('link', { name: 'Ditado de revisão' })).toHaveAttribute('href', '/turmas/10/ditados/2/resultados');
+    await tabelaTurmas.getByRole('row').filter({ hasText: 'Turma sem respostas' }).getByText('Ver ditados', { exact: true }).click();
+    await expect(tabelaTurmas.getByText('Nenhum ditado atribuído.')).toBeVisible();
+    await expect(page.locator('.metricas').getByText('78,00%', { exact: true })).toBeVisible();
     await expect(page.getByText('986 respostas avaliadas', { exact: true })).toBeVisible();
     await expect(page.getByText('48', { exact: true })).toBeVisible();
     await expect(page.getByText('Evolução do acerto médio', { exact: true })).toBeVisible();
     const escala = page.getByRole('combobox', { name: 'Agrupar por' });
     await expect(escala).toHaveValue('semana');
-    for (const [modo, coluna, total] of [['dia', 'Dia', 4], ['mes', 'Mês', 1], ['semana', 'Semana a partir de', 3]]) {
+    for (const [modo, coluna, total] of [['dia', 'Dia', 4], ['mes', 'Mês', 1], ['semana', 'Semana', 3]]) {
       const resposta = page.waitForResponse(r => new URL(r.url()).searchParams.get('agrupamento') === modo);
       await escala.selectOption(modo);
       await resposta;
@@ -171,20 +231,36 @@ async function run() {
     await expect(substituicao.locator('progress')).toHaveAttribute('max', '13');
     const secoes = await page.locator('.layout-relatorio h2').allTextContents();
     assert.deepEqual(secoes, [
-      'Evolução do acerto médio', 'Erros por categoria', 'Alunos acompanhados',
+      'Evolução do acerto médio', 'Erros por categoria', 'Turmas acompanhadas', 'Alunos acompanhados',
       'Erros mais frequentes', 'Palavras com mais erros', 'Feedback personalizado do professor'
     ]);
     if (process.env.E2E_RELATORIOS_PROTOTIPO) {
       const referencia = await browser.newPage({ viewport: { width: 1440, height: 900 } });
       await referencia.goto(pathToFileURL(process.env.E2E_RELATORIOS_PROTOTIPO).href + '#relatorios');
       await expect(referencia.locator('#app h1')).toHaveText('Relatórios');
-      assert.deepEqual(secoes, await referencia.locator('#app .layout h2').allTextContents());
+      assert.deepEqual(secoes.filter(secao => secao !== 'Turmas acompanhadas'), await referencia.locator('#app .layout h2').allTextContents());
       assert.deepEqual(await page.locator('.metricas dt').allTextContents(), await referencia.locator('#app .metrics dt').allTextContents());
       await referencia.close();
     }
     await expect(page.getByText(/Posição na turma|Risco|Tendência/)).toHaveCount(0);
     await expect(page.getByRole('cell', { name: 'necessário' })).toBeVisible();
+    const ordenarTurmas = tabelaTurmas.getByRole('button', { name: 'Ditados atribuídos' });
+    await ordenarTurmas.click();
+    await expect(tabelaTurmas.locator('tbody tr').first()).toContainText('5º Ano A');
+    await ordenarTurmas.click();
+    await expect(tabelaTurmas.locator('tbody tr').first()).toContainText('Turma sem respostas');
+    const tabelaAlunos = page.getByRole('region', { name: 'Tabela de alunos acompanhados' });
+    const primeiraOrdenada = page.waitForResponse(r => new URL(r.url()).searchParams.get('ordenarAlunos') === 'nome' &&
+      new URL(r.url()).searchParams.get('direcaoAlunos') === 'asc');
+    await tabelaAlunos.getByRole('button', { name: 'Aluno', exact: true }).click();
+    await primeiraOrdenada;
+    await expect(tabelaAlunos.getByRole('columnheader', { name: 'Aluno', exact: true })).toHaveAttribute('aria-sort', 'ascending');
+    const segundaOrdenada = page.waitForResponse(r => {
+      const params = new URL(r.url()).searchParams;
+      return params.get('paginaAlunos') === '2' && params.get('ordenarAlunos') === 'nome' && params.get('direcaoAlunos') === 'asc';
+    });
     await page.getByRole('button', { name: 'Ver mais alunos' }).click();
+    await segundaOrdenada;
     await expect(page.getByRole('cell', { name: 'Bruno' })).toBeVisible();
     assert.equal(chamadas.get('/api/Professores/painel/feedback') || 0, 0);
     await page.getByRole('button', { name: 'Gerar feedback' }).click();
@@ -219,11 +295,70 @@ async function run() {
     await page.evaluate(() => { window.print = () => { window.imprimiu = true; }; });
     await page.getByRole('button', { name: 'Exportar PDF' }).click();
     assert.ok(await page.evaluate(() => window.imprimiu));
-    assert.equal(await page.locator('.relatorios details').evaluateAll(items => items.every(item => item.open)), true, 'detalhes expandidos para impressão');
+    assert.equal(await page.locator('.relatorios details:not(.ditados-turma)').evaluateAll(items => items.every(item => item.open)), true, 'detalhes dos gráficos expandidos para impressão');
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), 'sem overflow horizontal desktop');
-    await page.getByRole('link', { name: '5º Ano A' }).first().click();
-    await expect(page).toHaveURL(/\/turmas\?turmaId=10$/);
-    await expect(page.getByRole('dialog').getByText('5º Ano A', { exact: true })).toBeVisible();
+    await tabelaTurmas.getByRole('link', { name: '5º Ano A' }).click();
+    await expect(page).toHaveURL(/\/relatorios\/turmas\/10$/);
+    await expect(page.getByRole('heading', { name: '5º Ano A' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Evolução do desempenho da turma' })).toBeVisible();
+    await expect(page.getByText('Média geral · 71,00% no período')).toBeVisible();
+    await expect(page.getByText('As duas séries têm os mesmos valores neste agrupamento.')).toBeVisible();
+    const graficoTurma = page.locator('section[aria-labelledby="rel-evolucao"]');
+    const canvasTurma = graficoTurma.locator('canvas');
+    const alturaTurma = await canvasTurma.evaluate(el => el.clientHeight);
+    await canvasTurma.hover({ position: { x: 42, y: 12 + (90 - 70) * (alturaTurma - 44) / 30 } });
+    await expect(graficoTurma.locator('.detalhe-ponto')).toContainText('5º Ano A · 70,00% · 300 respostas');
+    await expect(graficoTurma.locator('.detalhe-ponto')).toContainText('Média geral · 70,00% · 300 respostas');
+    await expect(graficoTurma.locator('.detalhe-ponto')).toContainText('Semana de 01/09/2026 a 07/09/2026');
+    await canvasTurma.click({ position: { x: 42, y: 12 + (90 - 70) * (alturaTurma - 44) / 30 } });
+    const respostasPeriodo = page.getByRole('dialog', { name: 'Respostas do período' });
+    await expect(respostasPeriodo.getByRole('cell', { name: 'ganela' })).toBeVisible();
+    await expect(respostasPeriodo.getByRole('cell', { name: 'Erro' })).toBeVisible();
+    await respostasPeriodo.getByRole('button', { name: 'Fechar' }).click();
+    await expect(page.getByRole('region', { name: 'Gráfico de categorias' }).locator('.barra.referencia')).toHaveCount(2);
+    const acentuacaoTurma = page.locator('.categoria').filter({ hasText: 'Acentuação' });
+    await expect(acentuacaoTurma.locator('.valores-categoria')).toContainText('Turma 0,10%');
+    await expect(acentuacaoTurma.locator('.valores-categoria')).toContainText('Geral 0,07%');
+    const detalhesCategorias = page.locator('section[aria-labelledby="rel-categorias"]');
+    await detalhesCategorias.getByText('Ver contagens e bases').click();
+    await expect(detalhesCategorias.getByRole('row', { name: /Acentuação/ })).toContainText('1 ocorrência em 1.500 respostas (0,07%)');
+    await page.getByLabel('Agrupar por').selectOption('mes');
+    await page.getByText('Consultar valores do gráfico').click();
+    await expect(page.getByRole('cell', { name: '71,00%' })).toBeVisible();
+    await page.getByRole('link', { name: 'Ana', exact: true }).click();
+    await expect(page.getByRole('heading', { name: 'Ana', exact: true })).toBeVisible();
+    await expect(page.getByText('· 78,00% no período', { exact: false })).toBeVisible();
+    await expect(page.getByText('Média da turma · 71,00% no período')).toBeVisible();
+    await expect(page.getByText('O ponto verde é a única medição do aluno neste agrupamento.')).toBeVisible();
+    await expect(page.getByText('Nasalização', { exact: true })).toHaveCount(0);
+    await expect(page.getByText('5 ocorrências com categoria em 1.500 respostas')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Erros mais frequentes do aluno' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Palavras com mais erros do aluno' })).toBeVisible();
+    const ranking = page.getByRole('region', { name: 'Tabela de palavras com mais erros' });
+    await ranking.getByRole('button', { name: 'Palavra' }).click();
+    await expect(ranking.getByRole('columnheader', { name: 'Palavra' })).toHaveAttribute('aria-sort', 'ascending');
+    await expect(ranking.locator('tbody tr').first()).toContainText('café');
+    await expect(page.getByText('Feedback gerado por inteligência artificial.')).toBeVisible();
+    await page.getByRole('link', { name: 'Ditado de revisão', exact: true }).click();
+    const melhor = page.getByRole('dialog', { name: 'Melhor resultado do aluno' });
+    await expect(melhor.getByRole('heading', { name: /Tentativa 1.*Melhor nota/ })).toBeVisible();
+    await expect(melhor.getByRole('heading', { name: /Tentativa 2/ })).toHaveCount(0);
+    await melhor.getByRole('button', { name: 'Fechar' }).click();
+    await page.getByRole('button', { name: 'Voltar ao histórico' }).click();
+    const verTentativas = page.getByRole('button', { name: 'Ver tentativas de Ditado de revisão' });
+    const consultasResultado = chamadas.get('/api/Professores/turmas/10/ditados/2/resultados');
+    await verTentativas.click();
+    const historico = page.getByRole('dialog', { name: 'Tentativas do aluno' });
+    await expect(historico.getByRole('heading', { name: /Tentativa 2/ })).toBeVisible();
+    await expect(page).toHaveURL(/\/relatorios\/aluno\/10\/1$/);
+    assert.equal(chamadas.get('/api/Professores/turmas/10/ditados/2/resultados'), consultasResultado);
+    await historico.getByRole('button', { name: 'Fechar' }).click();
+    await expect(verTentativas).toBeFocused();
+    await page.goto(`${baseUrl}/relatorios/aluno/10/999`);
+    await expect(page.getByText('Este relatório está indisponível para seu acesso.')).toBeVisible();
+    await page.goto(`${baseUrl}/relatorios/turmas/11`);
+    await expect(page.getByRole('alert').getByText('A API conectada ainda não oferece este recorte do relatório.')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Tentar novamente' })).toBeVisible();
 
     const drill = await browser.newPage({ viewport: { width: 1280, height: 900 }, serviceWorkers: 'block' });
     await drill.addInitScript(() => {
@@ -298,8 +433,13 @@ async function run() {
       }
     }
     assert.ok(await mobile.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), 'sem overflow horizontal mobile');
+    await mobile.getByRole('link', { name: '5º Ano A' }).first().click();
+    await expect(mobile.getByRole('heading', { name: 'Alunos da turma' })).toBeVisible();
+    await mobile.getByRole('link', { name: 'Ana', exact: true }).click();
+    await expect(mobile.getByRole('heading', { name: 'Histórico de ditados' })).toBeVisible();
+    assert.ok(await mobile.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), 'sem overflow na ficha mobile');
 
-    const vazio = { ...payload, turmasAcompanhadas: 0, alunosAcompanhados: 0, acertoMedio: null, respostasAvaliadas: 0, ditadosRealizados: 0, evolucao: [], alunos: [], erros: [], categorias: [], palavras: [], temMaisAlunos: false };
+    const vazio = { ...payload, turmasAcompanhadas: 0, alunosAcompanhados: 0, acertoMedio: null, respostasAvaliadas: 0, ditadosRealizados: 0, evolucao: [], turmas: [], alunos: [], erros: [], categorias: [], palavras: [], temMaisAlunos: false };
     const empty = await browser.newPage({ viewport: { width: 1280, height: 900 }, serviceWorkers: 'block' });
     await empty.addInitScript(() => {
       localStorage.setItem('token', 'sessao-sintetica');
