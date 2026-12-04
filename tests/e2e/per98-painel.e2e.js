@@ -5,16 +5,26 @@ const { chromium, expect } = require('playwright/test');
 const baseUrl = process.env.E2E_BASE_URL;
 const mensagemSemVinculo = 'Você não é professor dessa turma. Peça para o professor responsável incluir você nas configurações da turma.';
 
-async function configurarMock(page, payload, { falharPrimeira = false } = {}) {
+async function configurarMock(page, payload, { falharPrimeira = false, antesDaFalhaAoRegenerar } = {}) {
   const chamadas = new Map();
   let feedbackSalvo;
-  await page.route('**/api/**', route => {
+  await page.route('**/api/**', async route => {
     const url = new URL(route.request().url());
     const path = url.pathname;
     chamadas.set(path, (chamadas.get(path) || 0) + 1);
     if (path.endsWith('/Professores/painel/feedback')) {
       assert.equal(route.request().method(), 'POST');
-      feedbackSalvo = { texto: 'Revise os exemplos da regra em duas frases curtas.', criadoEm: '2026-11-24T13:00:00Z', provedor: 'Free-LLM Router', modelo: 'command-a-plus-05-2026' };
+      const regenerar = url.searchParams.get('regenerar');
+      if (regenerar === 'true') {
+        if (chamadas.get(path) === 2 && antesDaFalhaAoRegenerar) {
+          await antesDaFalhaAoRegenerar;
+          return route.fulfill({ status: 503, json: { mensagem: 'indisponível' } });
+        }
+        feedbackSalvo = { texto: 'Prepare uma revisão com três exemplos.', criadoEm: '2026-11-25T14:00:00Z', provedor: 'Free-LLM Router', modelo: 'modelo-atualizado' };
+      } else {
+        assert.equal(regenerar, null);
+        feedbackSalvo = { texto: 'Revise os exemplos da regra em duas frases curtas.', criadoEm: '2026-11-24T13:00:00Z', provedor: 'Free-LLM Router', modelo: 'command-a-plus-05-2026' };
+      }
       return route.fulfill({ json: feedbackSalvo });
     }
     if (path.endsWith('/Professores/painel')) {
@@ -105,7 +115,9 @@ async function run() {
       localStorage.setItem('token', 'sessao-sintetica');
       localStorage.setItem('usuario', JSON.stringify({ id: 1, nome: 'Professor de teste', tipo: 'Professor' }));
     });
-    const chamadas = await configurarMock(page, payload);
+    let liberarFalha;
+    const antesDaFalhaAoRegenerar = new Promise(resolve => { liberarFalha = resolve; });
+    const chamadas = await configurarMock(page, payload, { antesDaFalhaAoRegenerar });
     await page.goto(`${baseUrl}/professor`);
     await expect(page.getByRole('heading', { name: 'Bem-vindo(a), Professor' })).toBeVisible();
     await expect(page.getByText('Ditados passados', { exact: true })).toBeVisible();
@@ -182,6 +194,28 @@ async function run() {
     await expect(page.getByText('Revise os exemplos da regra em duas frases curtas.')).toBeVisible();
     await expect(page.getByText('Feedback gerado utilizando modelo de IA command-a-plus-05-2026.')).toBeVisible();
     assert.equal(chamadas.get('/api/Professores/painel/feedback'), 1, 'reabrir o painel não gera outro feedback');
+    const secaoFeedback = page.getByRole('region', { name: 'Feedback personalizado do professor' });
+    const feedbackAnterior = secaoFeedback.getByText('Revise os exemplos da regra em duas frases curtas.');
+    await expect(secaoFeedback.locator('time')).toHaveAttribute('datetime', '2026-11-24T13:00:00Z');
+    await secaoFeedback.getByRole('button', { name: 'Gerar novamente' }).click();
+    const progresso = secaoFeedback.getByRole('button', { name: 'Gerando feedback…' });
+    await expect(progresso).toBeDisabled();
+    await expect(feedbackAnterior).toBeVisible();
+    await expect.poll(() => chamadas.get('/api/Professores/painel/feedback')).toBe(2);
+    liberarFalha();
+    await expect(secaoFeedback.getByRole('alert')).toBeVisible();
+    await expect(feedbackAnterior).toBeVisible();
+    await expect(secaoFeedback.locator('time')).toHaveAttribute('datetime', '2026-11-24T13:00:00Z');
+
+    await secaoFeedback.getByRole('button', { name: 'Gerar novamente' }).click();
+    await expect(secaoFeedback.getByText('Prepare uma revisão com três exemplos.')).toBeFocused();
+    await expect(secaoFeedback.getByText(/modelo-atualizado/)).toBeVisible();
+    await expect(secaoFeedback.locator('time')).toHaveAttribute('datetime', '2026-11-25T14:00:00Z');
+    await expect(feedbackAnterior).toHaveCount(0);
+    await page.reload();
+    await expect(secaoFeedback.getByText('Prepare uma revisão com três exemplos.')).toBeVisible();
+    assert.equal(chamadas.get('/api/Professores/painel/feedback'), 3);
+
     await page.evaluate(() => { window.print = () => { window.imprimiu = true; }; });
     await page.getByRole('button', { name: 'Exportar PDF' }).click();
     assert.ok(await page.evaluate(() => window.imprimiu));

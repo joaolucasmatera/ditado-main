@@ -71,8 +71,11 @@ export const ditadoService = {
     }
   },
 
-  async gerarFeedbackProfessor() {
-    const response = await api.post('/Professores/painel/feedback', null, { timeout: 65000 })
+  async gerarFeedbackProfessor(regenerar) {
+    const response = await api.post('/Professores/painel/feedback', null, {
+      timeout: 65000,
+      params: regenerar ? { regenerar: true } : undefined,
+    })
     return response.data
   },
 

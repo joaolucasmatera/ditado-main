@@ -168,10 +168,15 @@
             <p class="contexto">Análise do recorte geral das turmas.</p>
             <p v-if="!painel.respostasAvaliadas" class="contexto">O feedback fica disponível quando houver respostas avaliadas.</p>
             <p v-else-if="feedbackFalhou" role="alert">Não foi possível gerar o feedback. Tente novamente.</p>
-            <article v-if="feedback" ref="feedbackTexto" tabindex="-1">{{ feedback }}</article>
-            <p v-if="feedback" class="feedback-modelo">Feedback gerado utilizando modelo de IA <strong>{{ feedbackModelo || 'não informado' }}</strong>.</p>
-            <button v-if="painel.respostasAvaliadas && !feedback" type="button" class="mais" :disabled="gerando" @click="gerarFeedback">
-              {{ gerando ? 'Gerando feedback…' : feedbackFalhou ? 'Tentar novamente' : 'Gerar feedback' }}
+            <article v-if="feedback?.texto" ref="feedbackTexto" tabindex="-1">{{ feedback.texto }}</article>
+            <p v-if="feedback?.texto" class="feedback-modelo">
+              Feedback gerado utilizando modelo de IA <strong>{{ feedback.modelo || 'não informado' }}</strong>.
+              <template v-if="feedback.criadoEm">
+                Gerado em <time :datetime="feedback.criadoEm">{{ formatadorFeedback.format(new Date(feedback.criadoEm)) }}</time>.
+              </template>
+            </p>
+            <button v-if="painel.respostasAvaliadas" type="button" class="mais" :disabled="gerando" @click="gerarFeedback">
+              {{ gerando ? 'Gerando feedback…' : feedback?.texto ? 'Gerar novamente' : feedbackFalhou ? 'Tentar novamente' : 'Gerar feedback' }}
             </button>
           </section>
         </div>
@@ -223,8 +228,7 @@ async function carregar() {
   try {
     const dados = await ditadoService.obterPainelProfessor()
     painel.value = dados
-    feedback.value = dados.feedback?.texto ?? ''
-    feedbackModelo.value = dados.feedback?.modelo ?? ''
+    feedback.value = dados.feedback
     alunos.value = dados.alunos
     palavras.value = dados.palavras
     paginas.alunos.mais = dados.temMaisAlunos
@@ -274,19 +278,18 @@ async function carregarMais(chave) {
   }
 }
 
-const feedback = ref('')
-const feedbackModelo = ref('')
+const formatadorFeedback = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short' })
+const feedback = ref(null)
 const feedbackTexto = ref(null)
 const feedbackFalhou = ref(false)
 const gerando = ref(false)
 
 async function gerarFeedback() {
+  if (gerando.value) return
   gerando.value = true
   feedbackFalhou.value = false
   try {
-    const resultado = await ditadoService.gerarFeedbackProfessor()
-    feedback.value = resultado.texto
-    feedbackModelo.value = resultado.modelo ?? ''
+    feedback.value = await ditadoService.gerarFeedbackProfessor(Boolean(feedback.value?.texto))
     await nextTick()
     feedbackTexto.value?.focus()
   } catch {
