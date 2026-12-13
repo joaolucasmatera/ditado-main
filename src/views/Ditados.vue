@@ -1,131 +1,107 @@
 <template>
   <div>
-    <v-card class="mb-6" elevation="1">
-      <v-card-text class="pa-6">
-        <div class="d-flex align-center justify-space-between">
-          <div>
-            <h1 class="text-h4 font-weight-bold mb-2">Ditados</h1>
-            <p class="text-body-1 text-grey-darken-1">
-              Gerencie os ditados da instituição
-            </p>
-          </div>
-          <v-btn
-            color="success"
-            size="large"
-            prepend-icon="mdi-plus"
-            to="/cadastro-ditado"
-            class="text-none"
-          >
-            DITADO
-          </v-btn>
-        </div>
-      </v-card-text>
-    </v-card>
+    <header class="cabecalho-ditados mb-6">
+      <h1 class="text-h4 font-weight-bold">Ditados</h1>
+      <v-btn color="primary" variant="outlined" prepend-icon="mdi-plus"
+        to="/cadastro-ditado" class="acao-ditado text-none">Novo ditado</v-btn>
+    </header>
 
-    <v-card class="mb-6" elevation="1">
-      <v-card-title class="bg-blue-grey-lighten-5 pa-4 d-flex align-center">
-        <v-icon class="mr-2" color="primary">mdi-calendar-check</v-icon>
-        Ditados Atribuídos (Últimos 30 dias)
-      </v-card-title>
+    <v-card tag="section" aria-labelledby="titulo-atribuidos" class="atribuicoes mb-6" variant="outlined">
+      <div class="cabecalho-atribuicoes">
+        <h2 id="titulo-atribuidos">Ditados atribuídos</h2>
+        <p>Últimos 30 dias</p>
+      </div>
 
-      <v-data-table
-        :headers="headersAtribuidos"
-        :items="ditadosAtribuidos"
-        :loading="carregandoAtribuidos"
-        density="comfortable"
-        class="elevation-0"
-      >
-        <template v-slot:item.turmaNome="{ item }">
-          <div class="font-weight-medium text-primary">{{ item.turmaNome }}</div>
-        </template>
+      <div v-if="erroAtribuidos" class="pa-4">
+        <p role="alert">Não foi possível carregar os ditados atribuídos.</p>
+        <v-btn class="acao-ditado text-none mt-2" variant="outlined" @click="carregarDitadosAtribuidos">Tentar novamente</v-btn>
+      </div>
+      <v-locale-provider v-else locale="pt" :messages="{ pt }">
+        <v-data-table
+          :headers="headersAtribuidos"
+          :items="ditadosAtribuidos"
+          :loading="carregandoAtribuidos"
+          loading-text="Carregando ditados atribuídos…"
+          :mobile-breakpoint="800"
+          density="comfortable"
+        >
+          <template v-slot:item.ditadoTitulo="{ item }">
+            <div class="atribuicao">
+              <strong>{{ item.ditadoTitulo }}</strong>
+              <p>{{ item.turmaNome }}</p>
+              <div class="acoes-atribuicao">
+                <v-btn
+                  :to="{ name: 'ResultadosDitadoProfessor', params: { turmaId: item.turmaId, ditadoId: item.ditadoId } }"
+                  :aria-label="`Ver resultados de ${item.ditadoTitulo} na turma ${item.turmaNome}`"
+                  variant="flat" color="primary" class="acao-ditado text-none"
+                >Ver resultados</v-btn>
+                <v-btn
+                  :aria-label="`Ver texto de ${item.ditadoTitulo} na turma ${item.turmaNome}`"
+                  variant="outlined" color="primary" class="acao-ditado text-none"
+                  @click="abrirDetalhesDitado(null, { item }, { mostrarAtribuir: false })"
+                >Ver texto</v-btn>
+              </div>
+            </div>
+          </template>
 
-        <template v-slot:item.ditadoTitulo="{ item }">
-          <div class="font-weight-bold">{{ item.ditadoTitulo }}</div>
-        </template>
+          <template v-slot:item.dataLimite="{ item }">
+            <div :class="item.vencido ? 'text-error font-weight-bold' : ''">
+              {{ formatarData(item.dataLimite) }}
+              <v-icon v-if="item.vencido" size="small" color="error" class="ml-1" title="Prazo encerrado">
+                mdi-clock-alert
+              </v-icon>
+            </div>
+          </template>
 
-        <template v-slot:item.visualizar="{ item }">
-          <div class="d-flex justify-center" style="padding-left:4px">
-            <v-btn
-              icon="mdi-magnify"
+          <template v-slot:item.vencido="{ item }">
+            <v-chip
+              :color="item.vencido ? 'grey' : 'success'"
               size="small"
-              variant="text"
-              color="primary"
-              title="Visualizar texto do ditado"
-              @click.stop="abrirDetalhesDitado(null, { item }, { mostrarAtribuir: false })"
-            />
-          </div>
-        </template>
+              variant="flat"
+            >
+              {{ item.vencido ? 'Encerrado' : 'Aberto' }}
+            </v-chip>
+          </template>
 
-        <template v-slot:item.dataLimite="{ item }">
-          <div :class="item.vencido ? 'text-error font-weight-bold' : ''">
-            {{ formatarData(item.dataLimite) }}
-            <v-icon v-if="item.vencido" size="small" color="error" class="ml-1" title="Prazo encerrado">
-              mdi-clock-alert
-            </v-icon>
-          </div>
-        </template>
+          <template v-slot:item.percentualConclusao="{ item }">
+            <div class="d-flex align-center" style="min-width: 140px">
+              <v-progress-linear
+                :model-value="item.percentualConclusao"
+                :color="getCorProgresso(item.percentualConclusao)"
+                height="8"
+                rounded
+                class="mr-2 flex-grow-1"
+              ></v-progress-linear>
+              <span class="text-caption font-weight-bold" style="min-width: 35px">
+              {{ percentualAtribuicao.format(item.percentualConclusao / 100) }}
+              </span>
+            </div>
+            <div class="atribuicao-info mt-1">
+               {{ item.alunosQueFizeram }} de {{ item.totalAlunos }} alunos
+            </div>
+          </template>
 
-        <template v-slot:item.vencido="{ item }">
-          <v-chip 
-            :color="item.vencido ? 'grey' : 'success'" 
-            size="small" 
-            variant="flat"
-          >
-            {{ item.vencido ? 'Encerrado' : 'Aberto' }}
-          </v-chip>
-        </template>
-
-        <template v-slot:item.percentualConclusao="{ item }">
-          <div class="d-flex align-center" style="min-width: 140px">
-            <v-progress-linear
-              :model-value="item.percentualConclusao"
-              :color="getCorProgresso(item.percentualConclusao)"
-              height="8"
-              rounded
-              class="mr-2 flex-grow-1"
-            ></v-progress-linear>
-            <span class="text-caption font-weight-bold" style="min-width: 35px">
-              {{ item.percentualConclusao.toFixed(0) }}%
-            </span>
-          </div>
-          <div class="text-caption text-grey text-center mt-1">
-             {{ item.alunosQueFizeram }} de {{ item.totalAlunos }} alunos
-          </div>
-        </template>
-
-        <template v-slot:item.notaMedia="{ item }">
-          <v-chip 
-            v-if="item.alunosQueFizeram > 0"
-            :color="obterCorNota(item.notaMedia)" 
-            variant="outlined" 
-            size="small"
-            class="font-weight-bold"
-          >
-             {{ item.notaMedia.toFixed(1) }}%
-          </v-chip>
-          <span v-else class="text-grey text-caption">-</span>
-        </template>
-
-        <template v-slot:item.acoes="{ item }">
-          <div class="d-flex justify-center">
-            <v-btn
-              icon="mdi-chart-box-outline"
+          <template v-slot:item.notaMedia="{ item }">
+            <v-chip
+              v-if="item.notaMedia != null && item.alunosQueFizeram > 0"
+              :color="obterCorNota(item.notaMedia)"
+              variant="outlined"
               size="small"
-              variant="text"
-              color="primary"
-              title="Ver resultados detalhados"
-              @click="verResultadosTurma(item)"
-            />
-          </div>
-        </template>
+              class="font-weight-bold"
+            >
+               {{ percentualAtribuicao.format(item.notaMedia / 100) }}
+            </v-chip>
+            <span v-else-if="!item.alunosQueFizeram" class="atribuicao-info">Sem respostas</span>
+            <span v-else class="atribuicao-info">Sem nota</span>
+          </template>
 
-        <template v-slot:no-data>
-          <div class="text-center pa-6 text-grey">
-            <v-icon size="40" color="grey-lighten-2" class="mb-2">mdi-school-outline</v-icon>
-            <p>Nenhum ditado atribuído nos últimos 30 dias.</p>
-          </div>
-        </template>
-      </v-data-table>
+          <template v-slot:no-data>
+            <div class="text-center pa-6 atribuicao-info">
+              <p>Nenhum ditado atribuído nos últimos 30 dias.</p>
+            </div>
+          </template>
+        </v-data-table>
+      </v-locale-provider>
     </v-card>
 
     <v-card class="mb-6" elevation="1">
@@ -181,12 +157,6 @@
           <div class="text-truncate" style="max-width: 300px; white-space: normal;">
             {{ item.descricao || '-' }}
           </div>
-        </template>
-
-        <template v-slot:item.palavrasOmitidas="{ item }">
-          <v-chip color="primary" variant="flat" size="small">
-            {{ calcularPalavrasOmitidas(item) }}
-          </v-chip>
         </template>
 
         <template v-slot:item.dataCriacao="{ item }">
@@ -437,13 +407,12 @@
 
 <script setup>
 import { ref, computed, onMounted } from 'vue'
-import { useRouter } from 'vue-router'
+import { pt } from 'vuetify/locale'
 import { useAuthStore } from '@/stores/auth'
 import { ditadoService } from '@/services/ditadoService'
 import { turmaService } from '@/services/turmaService'
 import { usuarioService } from '@/services/usuarioService'
 
-const router = useRouter()
 const authStore = useAuthStore()
 
 // --- ESTADOS ---
@@ -464,6 +433,8 @@ const ditadoDetalhes = ref(null)
 // Tabela de Ditados Atribuídos
 const ditadosAtribuidos = ref([])
 const carregandoAtribuidos = ref(false)
+const erroAtribuidos = ref(false)
+const percentualAtribuicao = new Intl.NumberFormat('pt-BR', { style: 'percent', maximumFractionDigits: 1 })
 
 // Auxiliares
 const turmas = ref([])
@@ -488,20 +459,16 @@ const headers = [
   { title: 'Título', key: 'titulo', sortable: true },
   { title: 'Descrição', key: 'descricao' },
   { title: 'Privacidade', key: 'nivelVisibilidade', sortable: false },
-  { title: 'Palavras Omitidas', key: 'palavrasOmitidas', align: 'center' },
   { title: 'Data de Criação', key: 'dataCriacao', sortable: true },
   { title: 'Ações', key: 'acoes', align: 'center', sortable: false }
 ]
 
 const headersAtribuidos = [
-  { title: 'Turma', key: 'turmaNome' },
   { title: 'Ditado', key: 'ditadoTitulo' },
-  { title: '', key: 'visualizar', align: 'center', sortable: false },
   { title: 'Prazo', key: 'dataLimite', align: 'center' },
   { title: 'Status', key: 'vencido', align: 'center' },
-  { title: 'Engajamento', key: 'percentualConclusao', align: 'center', minWidth: '150px' },
-  { title: 'Média da Turma', key: 'notaMedia', align: 'center' },
-  { title: 'Detalhes', key: 'acoes', align: 'center', sortable: false }
+  { title: 'Participação', key: 'percentualConclusao', align: 'center', minWidth: '150px' },
+  { title: 'Nota média', key: 'notaMedia', align: 'center' }
 ]
 
 // --- INICIALIZAÇÃO ---
@@ -532,10 +499,12 @@ async function carregarDitados() {
 
 async function carregarDitadosAtribuidos() {
   carregandoAtribuidos.value = true
+  erroAtribuidos.value = false
   try {
     const dados = await ditadoService.listarMeusDitadosAtribuidos()
     ditadosAtribuidos.value = dados
   } catch (erro) {
+    erroAtribuidos.value = true
     console.error('Erro ao carregar ditados atribuídos:', erro)
   } finally {
     carregandoAtribuidos.value = false
@@ -691,18 +660,6 @@ function corPrivacidade(nivel) {
   return { PublicoGeral: 'success', Instituicao: 'primary', Turmas: 'deep-purple' }[nivel] || 'grey'
 }
 
-function calcularPalavrasOmitidas(ditado) {
-  // Se o ditado vier com segmentos, contamos os segmentos do tipo 'Lacuna'
-  if (Array.isArray(ditado.segmentos) && ditado.segmentos.length > 0) {
-    return ditado.segmentos.filter(s => (s.tipo || '').toString().toLowerCase() === 'lacuna').length
-  }
-
-  const textoParaAnalisar = ditado.textoComMarcacoes || ditado.descricao || '';
-  if (!textoParaAnalisar) return ditado.palavrasOmitidas || 0;
-  const matches = textoParaAnalisar.match(/\[([^\]]+)\]/g);
-  return matches ? matches.length : 0;
-}
-
 function obterCorNota(nota) {
   if (nota >= 80) return 'success'
   if (nota >= 60) return 'warning'
@@ -713,16 +670,6 @@ function getCorProgresso(percentual) {
   if (percentual >= 80) return 'success'
   if (percentual >= 40) return 'primary'
   return 'warning'
-}
-
-function verResultadosTurma(item) {
-  router.push({
-    name: "ResultadosDitadoProfessor",
-    params: {
-      turmaId: item.turmaId,
-      ditadoId: item.ditadoId,
-    },
-  });
 }
 
 // --- DIALOGS E FEEDBACK ---
@@ -796,6 +743,40 @@ function mostrarSnackbar(mensagem, cor = 'success') {
 </script>
 
 <style scoped>
+.cabecalho-ditados, .acoes-atribuicao {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.cabecalho-ditados { justify-content: space-between; }
+.atribuicoes { border-color: #cad8dc; border-radius: 12px; }
+.cabecalho-atribuicoes { padding: 16px; background: #eaf3f4; }
+.cabecalho-atribuicoes h2 { font-size: 1.25rem; line-height: 1.4; }
+.atribuicao-info, .atribuicao p, .cabecalho-atribuicoes p { color: #40576b; }
+.atribuicao { padding: 12px 0; font-size: 1rem; overflow-wrap: anywhere; text-align: start; }
+.acoes-atribuicao { margin-top: 8px; }
+.acao-ditado { min-height: 44px; font-size: 1rem; letter-spacing: normal; }
+.acao-ditado:focus-visible { outline: 2px solid #155369; outline-offset: 2px; }
+.atribuicoes :deep(.v-table) { font-size: 1rem; }
+.atribuicoes :deep(.v-data-table__tr--mobile > td) {
+  min-height: 36px;
+  padding-block: 4px;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 8px;
+}
+.atribuicoes :deep(.v-data-table__tr--mobile > td:first-child) { display: block; }
+.atribuicoes :deep(.v-data-table__tr--mobile > td:first-child .v-data-table__td-title) { display: none; }
+.atribuicoes :deep(.v-data-table__tr--mobile > td:last-child) { padding-bottom: 12px; }
+.atribuicoes :deep(.v-data-table__tr--mobile .acoes-atribuicao) {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.atribuicoes :deep(.v-data-table__tr--mobile .acoes-atribuicao .acao-ditado) {
+  padding-inline: 6px;
+  min-width: 0;
+  white-space: normal;
+}
 .gap-2 { gap: 8px; }
 .text-truncate { overflow: hidden; text-overflow: ellipsis; }
 .cursor-pointer-row :deep(tbody tr) {
