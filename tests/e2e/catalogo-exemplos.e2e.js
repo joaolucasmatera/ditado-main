@@ -91,14 +91,17 @@ async function run() {
     await expect(dialogo.getByLabel('Escrita esperada').first()).toHaveValue('campo');
     await dialogo.getByLabel('Escrita esperada').first().fill('tempo');
     await dialogo.getByLabel('Resposta do aluno').first().fill('tenpo');
-    await dialogo.getByRole('combobox', { name: 'Categoria pedagógica' }).press('ArrowDown');
-    await page.getByRole('option', { name: 'Não ortográfico', exact: true }).click();
-    await dialogo.getByRole('textbox', { name: 'Nome da categoria não ortográfica' }).fill('Concordância verbal');
+    await dialogo.getByRole('button', { name: 'Nova categoria', exact: true }).click();
+    await dialogo.getByRole('combobox', { name: 'Tipo da categoria' }).press('ArrowDown');
+    await page.getByRole('option', { name: 'Não ortográfica', exact: true }).click();
+    await dialogo.getByRole('textbox', { name: 'Nome da categoria' }).fill('Concordância verbal');
     await dialogo.getByRole('button', { name: 'Salvar alterações' }).click();
     await expect(dialogo).toBeHidden();
 
     await page.goto(`${baseUrl}/catalogo-erros/${id}/editar`);
-    await expect(page.getByRole('textbox', { name: 'Nome da categoria não ortográfica' })).toHaveValue('Concordância verbal');
+    await expect(page.locator('.v-select').filter({
+      has: page.getByRole('combobox', { name: 'Categoria pedagógica' })
+    })).toContainText('Concordância verbal');
     await expect(page.getByLabel('Escrita esperada').first()).toHaveValue('tempo');
     await expect(page.getByLabel('Resposta do aluno').nth(1)).toHaveValue('tanbor');
     await page.getByRole('button', { name: 'Remover exemplo 1' }).click();
