@@ -1,62 +1,69 @@
 <template>
-  <v-dialog v-model="aberto" max-width="1100" :aria-label="resultadoSelecionado ? 'Melhor resultado do aluno' : 'Tentativas do aluno'" scrollable>
+  <v-dialog v-model="aberto" max-width="960" :aria-label="resultadoSelecionado ? 'Melhor resultado do aluno' : 'Tentativas do aluno'"
+    :transition="reduzirMovimento ? false : 'fade-transition'" scrollable @after-leave="emit('after-leave')">
     <v-card rounded="lg">
-      <v-card-title class="pt-5 px-6 text-h5 font-weight-bold">
-        {{ resultadoSelecionado ? 'Melhor resultado do aluno' : 'Tentativas do aluno' }}
-      </v-card-title>
-      <v-card-subtitle class="px-6 pb-4">
-        {{ alunoNome }} · {{ ditadoTitulo }}
-      </v-card-subtitle>
+      <header class="painel-cabecalho">
+        <div>
+          <p>{{ resultadoSelecionado ? 'Melhor resultado do aluno' : 'Tentativas do aluno' }}</p>
+          <h2>{{ alunoNome }}</h2>
+          <p>{{ ditadoTitulo }}</p>
+        </div>
+        <v-btn color="primary" variant="outlined" class="acao-fechar text-none" @click="aberto = false">Fechar</v-btn>
+      </header>
 
       <v-divider></v-divider>
 
-      <v-card-text class="pa-6" style="max-height: 600px;">
+      <v-card-text class="painel-conteudo">
         <v-select
           v-if="!resultadoSelecionado && !carregandoDetalhes && linhasTentativas.length"
           v-model="ordemTentativas"
           :items="opcoesOrdemTentativas"
           label="Ordem das tentativas"
           variant="outlined"
-          density="compact"
+          density="comfortable"
           hide-details
           class="mb-4"
           max-width="280"
         />
-        <div v-if="carregandoDetalhes" class="text-center py-12">
-          <v-progress-circular indeterminate color="primary"></v-progress-circular>
-          <p class="text-grey mt-4">Carregando respostas...</p>
+        <div v-if="carregandoDetalhes" class="text-center py-12" role="status">
+          <v-progress-circular indeterminate color="primary" aria-hidden="true" />
+          <p class="mt-4">Carregando respostas…</p>
         </div>
 
         <div v-else-if="linhasTentativas.length" class="d-flex flex-column ga-4">
-          <section v-for="linha in linhasOrdenadas" :key="linha.id" class="tentativa-grupo"
-            :aria-labelledby="`tentativa-${linha.id}`">
-            <header class="tentativa-cabecalho d-flex flex-wrap align-center justify-space-between ga-2 px-3 py-2">
-              <h3 :id="`tentativa-${linha.id}`" class="text-subtitle-2 font-weight-bold">
-                Tentativa {{ linha.numero }} · <time :datetime="linha.data">{{ formatarDataHora(linha.data) }}</time>
-                <span v-if="linha.id === melhorTentativaId"> · Melhor nota</span>
-              </h3>
-              <v-chip size="small" variant="flat" :color="linha.nota === 100 ? 'success' : 'surface'" class="font-weight-bold">
-                Nota {{ linha.nota.toLocaleString('pt-BR', { maximumFractionDigits: 1 }) }}%
-                ({{ linha.acertos }} de {{ linha.total }})
-              </v-chip>
-            </header>
-            <v-table density="compact" class="tabela-tentativas">
+          <details v-for="linha in linhasOrdenadas" :key="linha.id" class="tentativa-grupo"
+            :open="!recolherTentativas || !!resultadoSelecionado || linha.id === melhorTentativaId">
+            <summary class="tentativa-cabecalho">
+              <span class="tentativa-titulo">Tentativa {{ linha.numero }}</span>
+              <span v-if="linha.id === melhorTentativaId" class="melhor-nota">Melhor nota</span>
+              <span class="tentativa-meta">
+                <time :datetime="linha.data">{{ formatarDataHora(linha.data) }}</time>
+                <span>Nota {{ linha.nota.toLocaleString('pt-BR', { maximumFractionDigits: 2 }) }}%
+                  · {{ linha.acertos }} de {{ linha.total }} acertos</span>
+              </span>
+            </summary>
+            <v-table class="tabela-tentativas">
               <thead>
                 <tr>
                   <th scope="col">Lacuna</th>
-                  <th scope="col">Esperado</th>
-                  <th scope="col">Resposta</th>
+                  <th scope="col">Resposta esperada</th>
+                  <th scope="col">O aluno escreveu</th>
                   <th scope="col">Classificação</th>
                 </tr>
               </thead>
               <tbody>
                 <tr v-for="(lacuna, index) in linha.lacunas" :key="lacuna.segmentoId">
-                  <th scope="row">{{ index + 1 }}</th>
-                  <td>{{ lacuna.respostaEsperada || '—' }}</td>
+                  <th scope="row"><span class="rotulo-celula" aria-hidden="true">Lacuna </span>{{ index + 1 }}</th>
+                  <td>
+                    <span class="rotulo-celula" aria-hidden="true">Resposta esperada</span>
+                    {{ lacuna.respostaEsperada || '—' }}
+                  </td>
                   <td :class="!lacuna.correto && 'text-error'">
+                    <span class="rotulo-celula" aria-hidden="true">O aluno escreveu</span>
                     {{ lacuna.respostaAusente ? '(sem resposta)' : lacuna.respostaFornecida || '(vazio)' }}
                   </td>
                   <td>
+                    <span class="rotulo-celula" aria-hidden="true">Classificação</span>
                     <ul v-if="lacuna.classificacoes.length" class="lista-correcao">
                       <li v-for="erro in lacuna.classificacoes" :key="`${erro.origem}:${erro.id}`">
                         {{ erro.nome }}
@@ -75,26 +82,19 @@
                       {{ lacuna.estadoLlm }}
                     </span>
                     <span v-if="!lacuna.classificacoes.length && !lacuna.estadoLlm" class="text-medium-emphasis">
-                      {{ lacuna.correto ? '—' : 'Sem classificação' }}
+                      {{ lacuna.correto ? 'Correta' : 'Sem classificação' }}
                     </span>
                   </td>
                 </tr>
               </tbody>
             </v-table>
-          </section>
+          </details>
         </div>
-        <div v-else class="text-center py-12 text-grey">
-          <v-icon size="64" color="grey-lighten-1">mdi-alert-circle-outline</v-icon>
+        <div v-else class="text-center py-8" role="status">
           <p class="mt-4">Não foi possível carregar o histórico de tentativas.</p>
         </div>
       </v-card-text>
 
-      <v-divider></v-divider>
-
-      <v-card-actions class="px-6 py-4">
-        <v-spacer></v-spacer>
-        <v-btn color="primary" variant="flat" class="text-none" @click="aberto = false">Fechar</v-btn>
-      </v-card-actions>
     </v-card>
   </v-dialog>
 </template>
@@ -105,8 +105,10 @@ import { ditadoService } from '@/services/ditadoService'
 import { classificacoesVisiveis, estadosLlm, rotuloCategoriaPedagogica, rotuloOrigemCorrecao } from '@/utils/resultadosDitado'
 
 const props = defineProps({ turmaId: [Number, String], alunoId: [Number, String], ditadoId: [Number, String],
-  alunoNome: String, ditadoTitulo: String, resultadoSelecionado: String })
+  alunoNome: String, ditadoTitulo: String, resultadoSelecionado: String, recolherTentativas: Boolean })
+const emit = defineEmits(['after-leave'])
 const aberto = defineModel({ type: Boolean, default: false })
+const reduzirMovimento = ref(false)
 const resultadoSelecionado = computed(() => props.resultadoSelecionado)
 const carregandoDetalhes = ref(false)
 const tentativas = ref([])
@@ -156,6 +158,7 @@ function formatarDataHora(data) {
 
 watch(() => [aberto.value, props.turmaId, props.alunoId, props.ditadoId], async ([visivel, turmaId, alunoId, ditadoId], _, limpar) => {
   if (!visivel) return
+  reduzirMovimento.value = window.matchMedia('(prefers-reduced-motion: reduce)').matches
   let ativa = true
   limpar(() => { ativa = false })
   tentativas.value = []
@@ -173,6 +176,20 @@ watch(() => [aberto.value, props.turmaId, props.alunoId, props.ditadoId], async 
 </script>
 
 <style scoped>
+.painel-cabecalho {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  padding: 16px clamp(12px, 4vw, 24px);
+}
+
+.painel-cabecalho p { color: #40576b; }
+.painel-cabecalho h2 { font-size: 1.5rem; overflow-wrap: anywhere; }
+.acao-fechar { min-height: 44px; font-size: 1rem; letter-spacing: normal; }
+.painel-conteudo { padding: clamp(12px, 4vw, 24px); max-height: 600px; }
+
 .tentativa-grupo {
   border: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
   border-radius: 8px;
@@ -180,9 +197,31 @@ watch(() => [aberto.value, props.turmaId, props.alunoId, props.ditadoId], async 
 }
 
 .tentativa-cabecalho {
-  background-color: #d4e0ef;
+  display: list-item;
+  cursor: pointer;
+  min-height: 44px;
+  padding: 10px 12px;
+  background-color: #e8f1f8;
   color: #1d2939;
 }
+
+.tentativa-cabecalho:focus-visible, .acao-fechar:focus-visible {
+  outline: 2px solid #15537a;
+  outline-offset: -2px;
+}
+
+.tentativa-titulo { font-weight: 700; }
+.melhor-nota {
+  display: inline-block;
+  margin-inline-start: 8px;
+  padding-inline: 6px;
+  border-radius: 4px;
+  background-color: #d9efe9;
+  color: #145249;
+  font-weight: 600;
+}
+.tentativa-meta { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-top: 4px; }
+.tabela-tentativas { font-size: 1rem; }
 
 .tabela-tentativas :deep(table) {
   table-layout: fixed;
@@ -196,17 +235,42 @@ watch(() => [aberto.value, props.turmaId, props.alunoId, props.ditadoId], async 
 
 .tabela-tentativas :deep(th),
 .tabela-tentativas :deep(td) {
-  padding: 6px 8px;
+  padding: 8px;
   overflow-wrap: anywhere;
 }
 
 .tabela-tentativas :deep(thead th:first-child) {
-  width: 15%;
+  width: 12%;
 }
 
 .tabela-tentativas :deep(thead th:nth-child(2)),
 .tabela-tentativas :deep(thead th:nth-child(3)) {
   width: 22%;
+}
+
+.rotulo-celula { display: none; }
+
+@media (max-width: 520px) {
+  .tabela-tentativas :deep(thead) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .tabela-tentativas tbody tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .tabela-tentativas :deep(.v-table__wrapper > table > tbody > tr > :is(th, td)) {
+    height: auto;
+    padding: 6px 8px;
+    border: 0;
+  }
+  .tabela-tentativas tbody th { grid-column: 1 / -1; background: #f1f5f9; text-align: left; }
+  .tabela-tentativas :deep(.v-table__wrapper > table > tbody > tr > td:last-child) {
+    grid-column: 1 / -1;
+    border-bottom: 1px solid #c6d7e5;
+  }
+  .rotulo-celula { display: block; font-weight: 600; color: #40576b; }
+  th .rotulo-celula { display: inline; }
 }
 
 .lista-correcao {

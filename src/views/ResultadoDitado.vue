@@ -1,260 +1,161 @@
 <template>
-  <div>
-    <div class="d-flex align-center mb-4">
-      <v-btn
-        variant="text"
-        prepend-icon="mdi-arrow-left"
-        class="text-none mr-4"
-        @click="voltar"
-      >
-        {{ route.query.fichaAluno ? 'Voltar ao histórico' : route.query.relatorioTurma ? 'Voltar ao relatório da turma' : 'Voltar para Ditados' }}
-      </v-btn>
-    </div>
+  <div class="resultado-ditado">
+    <v-btn variant="text" prepend-icon="mdi-arrow-left" class="acao text-none mb-4" @click="voltar">
+      {{ route.query.fichaAluno ? 'Voltar ao histórico' : route.query.relatorioTurma ? 'Voltar ao relatório da turma' : 'Voltar para Ditados' }}
+    </v-btn>
 
-    <div v-if="carregando" class="text-center py-12">
-      <v-progress-circular indeterminate color="primary" size="64"></v-progress-circular>
-      <p class="text-grey mt-4">Carregando resultados da turma...</p>
+    <div v-if="carregando" class="text-center py-12" role="status">
+      <v-progress-circular indeterminate color="primary" aria-hidden="true" />
+      <p class="mt-4">Carregando resultados da turma…</p>
     </div>
 
     <v-alert v-else-if="erroResultados" type="error" variant="tonal">{{ erroResultados }}</v-alert>
-    <div v-else-if="detalhes">
+    <template v-else-if="detalhes">
+      <header class="cabecalho">
+        <div>
+          <p class="contexto">Resultados do ditado</p>
+          <h1>{{ detalhes.ditadoTitulo }}</h1>
+          <p class="turma">{{ detalhes.turmaNome }} <span class="estado-ditado">{{ detalhes.vencido ? 'Encerrado' : 'Aberto' }}</span></p>
+          <a href="#resultados-alunos" class="atalho-alunos" @click.prevent="tituloAlunos?.focus()">
+            <span>Ver resultados por aluno</span>
+            <v-icon icon="mdi-arrow-down" size="20" aria-hidden="true" />
+          </a>
+        </div>
 
-      <v-card class="mb-6" elevation="1">
-        <v-card-title class="bg-blue-grey-lighten-5 pa-4 font-weight-bold d-flex align-center">
-          <v-icon class="mr-2" color="primary">mdi-chart-box-outline</v-icon>
-          Resultados do Ditado: {{ detalhes.ditadoTitulo }}
-        </v-card-title>
-
-        <v-card-text class="pa-6">
-          <v-row>
-            <v-col cols="12" md="4">
-              <div class="text-caption text-grey-darken-1 mb-1">Total de Alunos</div>
-              <div class="text-h5 font-weight-bold mb-4">{{ detalhes.totalAlunos }}</div>
-
-              <div class="text-caption text-grey-darken-1 mb-1">Nota Média da Turma</div>
-              <div class="text-h4 font-weight-black" :class="getCorTextoNota(detalhes.notaMedia)">
-                {{ detalhes.notaMedia?.toFixed(1) ?? '-' }}
-              </div>
-            </v-col>
-
-            <v-col cols="12" md="4">
-               <div class="text-caption text-grey-darken-1 mb-1">Alunos que Fizeram</div>
-               <div class="text-h6 font-weight-bold mb-1">
-                 {{ detalhes.alunosQueFizeram }} <span class="text-body-2 text-grey">/ {{ detalhes.totalAlunos }}</span>
-               </div>
-               <div class="text-caption text-grey-darken-1 mb-1">Percentual de Conclusão</div>
-               <div class="d-flex align-center">
-                  <span class="text-h5 font-weight-bold mr-3">{{ detalhes.percentualConclusao }}%</span>
-                  <v-progress-linear
-                    :model-value="detalhes.percentualConclusao"
-                    :color="getCorProgresso(detalhes.percentualConclusao)"
-                    height="10"
-                    rounded
-                    style="max-width: 150px"
-                  ></v-progress-linear>
-               </div>
-            </v-col>
-
-            <v-col cols="12" md="4" class="text-md-right">
-               <v-chip class="mb-2" size="small" variant="outlined">{{ detalhes.turmaNome }}</v-chip>
-               <br>
-               <v-chip :color="detalhes.vencido ? 'error' : 'success'" variant="flat" class="font-weight-bold">
-                 {{ detalhes.vencido ? 'Encerrado' : 'Aberto' }}
-               </v-chip>
-            </v-col>
-          </v-row>
-        </v-card-text>
-      </v-card>
-
-      <v-row class="mb-6">
-        <!-- Erros identificados -->
-        <v-col cols="12" md="6" lg="4">
-          <v-card elevation="1" class="h-100">
-            <v-card-title class="pa-6 d-flex align-center border-b">
-              <v-icon class="mr-3" color="warning">mdi-alert-circle</v-icon>
-              <span class="text-h6 font-weight-bold">Erros identificados</span>
-            </v-card-title>
-            <v-card-text class="pa-6 quadro-erros" role="region" aria-label="Erros identificados" tabindex="0">
-              <div v-if="detalhes.errosPorTipo && detalhes.errosPorTipo.length > 0">
-                <div class="erros-chart">
-                  <div 
-                    v-for="erro in errosOrdenados" 
-                    :key="erro.origem + ':' + (erro.erroCatalogoId ?? erro.tipoErroId)"
-                    class="erro-bar-container mb-3"
-                  >
-                    <div class="d-flex justify-space-between align-center mb-1">
-                      <span class="text-body-2 font-weight-medium">
-                        {{ erro.descricaoCurta }} · {{ rotuloOrigemCorrecao(erro.origem) }}
-                      </span>
-                      <span class="text-body-2 font-weight-bold">{{ erro.quantidade }}</span>
-                    </div>
-                    <div class="erro-bar-bg">
-                      <div 
-                        class="erro-bar" 
-                        :style="{ width: calcularLarguraBarra(erro.quantidade) + '%' }"
-                      ></div>
-                    </div>
+        <dl class="resumo">
+          <div>
+            <dt>Alunos que concluíram</dt>
+            <dd>{{ detalhes.alunosQueFizeram }} <span>de {{ detalhes.totalAlunos }}</span></dd>
+            <dd v-if="detalhes.totalAlunos" class="resumo-nota">
+              <div class="trilho trilho-participacao" aria-hidden="true"><div :style="{ width: detalhes.percentualConclusao + '%' }" /></div>
+              {{ percentual(detalhes.percentualConclusao) }} da turma
+            </dd>
+          </div>
+          <div>
+            <dt>Nota média da turma</dt>
+            <dd>{{ percentual(detalhes.notaMedia) }}</dd>
+            <dd class="resumo-nota">{{ detalhes.notaMedia == null ? 'Nenhum aluno concluiu o ditado.' : 'Média da melhor nota de cada aluno que concluiu.' }}</dd>
+          </div>
+        </dl>
+      </header>
+      <section class="analise" aria-labelledby="erros-turma">
+        <h2 id="erros-turma">Onde a turma mais errou</h2>
+        <div class="graficos">
+          <section class="quadro palavras" aria-labelledby="palavras-erros">
+            <h3 id="palavras-erros">Palavras com mais erros</h3>
+            <template v-if="palavrasOrdenadas.length">
+              <p>Percentual de alunos que erraram cada palavra na melhor tentativa.</p>
+              <div class="escala" aria-hidden="true"><span>0%</span><span>50%</span><span>100%</span></div>
+              <ul class="lista-barras">
+                <li v-for="(palavra, index) in palavrasOrdenadas" :key="index">
+                  <div class="medida">
+                    <strong>{{ palavra.palavra }}</strong>
+                    <span>
+                      {{ palavra.quantidadeErros }} de {{ detalhes.alunosQueFizeram }}
+                      {{ detalhes.alunosQueFizeram === 1 ? 'aluno' : 'alunos' }}
+                      {{ palavra.quantidadeErros === 1 ? 'errou' : 'erraram' }}
+                      ({{ percentual(palavra.percentualErro) }})
+                    </span>
                   </div>
-                </div>
-              </div>
-              <div v-if="detalhes.lacunasIncorretasSemClassificacao > 0" class="mt-3">
-                <p v-if="detalhes.lacunasIncorretasAguardandoLlm" class="text-body-2">
-                  Lacunas incorretas aguardando correção IA: {{ detalhes.lacunasIncorretasAguardandoLlm }}
-                </p>
-                <p v-if="lacunasParaRevisar > 0" class="text-body-2">
-                  Lacunas incorretas sem classificação: {{ lacunasParaRevisar }}
-                </p>
-              </div>
-              <div v-else-if="!errosOrdenados.length" class="text-center py-6">
-                <v-icon size="48" color="grey-lighten-1">mdi-check-all</v-icon>
-                <p class="text-body-1 text-grey mt-2">
-                  {{ detalhes.alunosQueFizeram ? 'Nenhum erro registrado.' : 'Ainda não há tentativas.' }}
-                </p>
-              </div>
-            </v-card-text>
-          </v-card>
-        </v-col>
-
-        <v-col cols="12" md="6" lg="4">
-          <v-card elevation="1" class="h-100">
-            <v-card-title class="pa-6 d-flex align-center border-b">
-              <v-icon class="mr-3" color="primary">mdi-shape-outline</v-icon>
-              <span class="text-h6 font-weight-bold">Erros por categoria</span>
-            </v-card-title>
-            <v-card-text class="pa-6 quadro-erros" role="region" aria-label="Erros por categoria" tabindex="0">
-              <p v-if="!detalhes.errosPorCategoria?.length" class="text-medium-emphasis">
-                Nenhum achado de correção.
-              </p>
-              <ul v-else class="lista-correcao">
-                <li v-for="grupo in detalhes.errosPorCategoria" :key="JSON.stringify(grupo.categoriaPedagogica)"
-                  class="d-flex justify-space-between ga-3 mb-2">
-                  <span>{{ rotuloCategoriaPedagogica(grupo.categoriaPedagogica) }}</span>
-                  <strong>{{ grupo.quantidade }}</strong>
+                  <div class="trilho" aria-hidden="true"><div :style="{ width: palavra.percentualErro + '%' }" /></div>
                 </li>
               </ul>
-            </v-card-text>
-          </v-card>
-        </v-col>
+            </template>
+            <p v-else>{{ detalhes.alunosQueFizeram ? 'Nenhum erro de escrita nas melhores tentativas.' : 'Ainda não há tentativas para analisar.' }}</p>
+          </section>
 
-        <!-- Gráfico Erros por Palavra -->
-        <v-col cols="12" md="6" lg="4">
-          <v-card elevation="1" class="h-100">
-            <v-card-title class="pa-6 d-flex align-center border-b">
-              <v-icon class="mr-3" color="error">mdi-format-letter-case</v-icon>
-              <span class="text-h6 font-weight-bold">Erros por Palavra</span>
-            </v-card-title>
-            <v-card-text class="pa-6 quadro-erros" role="region" aria-label="Erros por Palavra" tabindex="0">
-              <div v-if="detalhes.errosPorPalavra && detalhes.errosPorPalavra.length > 0">
-                <div class="erros-chart">
-                  <div 
-                    v-for="(palavra, index) in palavrasOrdenadas" 
-                    :key="index" 
-                    class="erro-bar-container mb-3"
-                  >
-                    <div class="d-flex justify-space-between align-center mb-1">
-                      <span class="text-body-2 font-weight-medium">{{ palavra.palavra }}:</span>
-                      <span class="text-body-2 font-weight-bold">
-                        {{ palavra.quantidadeErros }} ({{ palavra.percentualErro.toFixed(1) }}%)
-                      </span>
-                    </div>
-                    <div class="erro-bar-bg">
-                      <div 
-                        class="erro-bar-palavra" 
-                        :style="{ width: calcularLarguraBarraPalavra(palavra.quantidadeErros) + '%' }"
-                      ></div>
-                    </div>
-                  </div>
+          <section class="quadro tipos" aria-labelledby="erros-identificados">
+            <h3 id="erros-identificados">Erros identificados</h3>
+            <p>Ocorrências por tipo e origem da correção.</p>
+            <ul v-if="errosOrdenados.length" class="lista-barras">
+              <li v-for="erro in errosOrdenados" :key="erro.origem + ':' + (erro.erroCatalogoId ?? erro.tipoErroId)">
+                <div class="medida">
+                  <span><strong>{{ erro.descricaoCurta }}</strong> · {{ rotuloOrigemCorrecao(erro.origem) }}</span>
+                  <strong>{{ erro.quantidade }}</strong>
                 </div>
+                <div class="trilho" aria-hidden="true"><div :style="{ width: (erro.quantidade / maiorContagem) * 100 + '%' }" /></div>
+              </li>
+            </ul>
+            <p v-if="detalhes.lacunasIncorretasAguardandoLlm" class="situacao">
+              Lacunas incorretas aguardando análise da IA: {{ detalhes.lacunasIncorretasAguardandoLlm }}
+            </p>
+            <p v-if="lacunasParaRevisar > 0" class="situacao">Lacunas incorretas sem classificação: {{ lacunasParaRevisar }}</p>
+            <p v-if="!errosOrdenados.length && !detalhes.lacunasIncorretasSemClassificacao" class="situacao">Nenhum erro identificado.</p>
+          </section>
+
+          <section class="quadro categorias" aria-labelledby="erros-categoria">
+            <h3 id="erros-categoria">Erros por categoria</h3>
+            <p>Ocorrências por categoria pedagógica.</p>
+            <ul v-if="detalhes.errosPorCategoria?.length" class="lista-barras">
+              <li v-for="grupo in detalhes.errosPorCategoria" :key="JSON.stringify(grupo.categoriaPedagogica)">
+                <div class="medida">
+                  <span>{{ rotuloCategoriaPedagogica(grupo.categoriaPedagogica) }}</span>
+                  <strong>{{ grupo.quantidade }}</strong>
+                </div>
+                <div class="trilho" aria-hidden="true"><div :style="{ width: (grupo.quantidade / maiorContagem) * 100 + '%' }" /></div>
+              </li>
+            </ul>
+            <p v-else class="situacao">Nenhum erro classificado.</p>
+          </section>
+        </div>
+      </section>
+
+      <section class="quadro resultados-alunos" aria-labelledby="resultados-alunos">
+        <h2 id="resultados-alunos" ref="tituloAlunos" tabindex="-1">Resultados por aluno</h2>
+        <v-locale-provider locale="pt" :messages="{ pt }">
+          <v-data-table
+            :headers="headersAlunos"
+            :items="detalhes.alunos"
+            :items-per-page="-1"
+            item-value="alunoId"
+            no-data-text="Nenhum aluno nesta turma."
+            hide-default-footer
+            :mobile-breakpoint="700"
+          >
+            <template #item.nome="{ item }">
+              <div class="aluno-celula">
+                <strong>{{ item.nome }}</strong>
+                <v-btn
+                  v-if="item.fez"
+                  variant="outlined"
+                  class="acao text-none"
+                  color="primary"
+                  :aria-label="'Ver respostas de ' + item.nome"
+                  @click="abrirDetalhesAluno(item, null, $event.currentTarget)"
+                >Ver respostas</v-btn>
               </div>
-              <div v-else class="text-center py-6">
-                <v-icon size="48" color="grey-lighten-1">mdi-check-all</v-icon>
-                <p class="text-body-1 text-grey mt-2">Nenhum erro registrado.</p>
-              </div>
-            </v-card-text>
-          </v-card>
-        </v-col>
-      </v-row>
+              <details v-if="item.matricula || item.dataEntrega || item.erroMaisComum" class="detalhes-aluno">
+                <summary :aria-label="'Mais detalhes de ' + item.nome">Mais detalhes</summary>
+                <dl>
+                  <div v-if="item.matricula"><dt>Matrícula</dt><dd>{{ item.matricula }}</dd></div>
+                  <div v-if="item.dataEntrega"><dt>Entrega da melhor tentativa</dt><dd><time :datetime="item.dataEntrega">{{ formatarDataHora(item.dataEntrega) }}</time></dd></div>
+                  <div v-if="item.erroMaisComum"><dt>Erro mais comum</dt><dd>{{ item.erroMaisComum }}</dd></div>
+                </dl>
+              </details>
+            </template>
+            <template #item.fez="{ item }">
+              <span :class="{ atrasado: item.fez && item.atrasado }">
+                {{ item.fez ? (item.atrasado ? 'Com atraso' : 'No prazo') : 'Não entregou' }}
+              </span>
+            </template>
+            <template #item.nota="{ item }">{{ percentual(item.fez ? item.nota : null) }}</template>
+          </v-data-table>
+        </v-locale-provider>
+      </section>
 
-      <v-card elevation="1">
-        <v-card-title class="pa-4 bg-white border-b d-flex align-center">
-          <v-icon color="primary" class="mr-2">mdi-account-group</v-icon>
-          Resultados dos Alunos
-        </v-card-title>
-
-        <v-data-table
-          :headers="headersAlunos"
-          :items="detalhes.alunos"
-          items-per-page="-1"
-          class="elevation-0 tabela-sem-paginacao"
-          hide-default-footer
-          density="comfortable"
-        >
-          <template v-slot:item.fez="{ item }">
-            <v-icon :color="item.fez ? 'success' : 'error'">
-              {{ item.fez ? 'mdi-check-circle' : 'mdi-close-circle' }}
-            </v-icon>
-          </template>
-
-          <template v-slot:item.dataEntrega="{ item }">
-            {{ item.dataEntrega ? formatarDataHora(item.dataEntrega) : '-' }}
-          </template>
-
-          <template v-slot:item.nota="{ item }">
-            <v-chip
-              v-if="item.fez"
-              :color="obterCorNota(item.nota)"
-              variant="flat"
-              size="small"
-              class="font-weight-bold"
-            >
-              {{ item.nota?.toFixed(1) }}%
-            </v-chip>
-            <span v-else>-</span>
-          </template>
-
-          <template v-slot:item.erroMaisComum="{ item }">
-            <span v-if="item.fez && item.erroMaisComum" class="text-error font-weight-medium">
-              {{ item.erroMaisComum }}
-            </span>
-            <span v-else class="text-grey-lighten-1">-</span>
-          </template>
-
-          <template v-slot:item.atrasado="{ item }">
-            <div v-if="item.fez">
-              <v-icon v-if="item.atrasado" color="error" title="Entregue com atraso">mdi-clock-alert</v-icon>
-              <v-icon v-else color="success" title="No prazo">mdi-check</v-icon>
-            </div>
-            <span v-else>-</span>
-          </template>
-
-          <template v-slot:item.acoes="{ item }">
-            <v-btn
-              icon="mdi-eye"
-              size="small"
-              variant="text"
-              color="primary"
-              :disabled="!item.fez"
-              @click="abrirDetalhesAluno(item)"
-              title="Ver tentativas do aluno"
-              aria-label="Ver tentativas do aluno"
-            >
-            </v-btn>
-          </template>
-
-        </v-data-table>
-      </v-card>
-    </div>
+    </template>
 
     <HistoricoTentativasAluno v-model="dialogDetalhes" :turma-id="route.params.turmaId"
       :aluno-id="alunoSelecionado?.alunoId" :aluno-nome="alunoSelecionado?.nome"
       :ditado-id="route.params.ditadoId" :ditado-titulo="detalhes?.ditadoTitulo"
-      :resultado-selecionado="resultadoSelecionado" />
+      :resultado-selecionado="resultadoSelecionado" recolher-tentativas @after-leave="devolverFoco" />
   </div>
 </template>
 
 <script setup>
-import { ref, onMounted, computed } from 'vue'
+import { ref, onMounted, computed, nextTick } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { pt } from 'vuetify/locale'
 import { ditadoService } from '@/services/ditadoService'
 import { rotuloCategoriaPedagogica, rotuloOrigemCorrecao } from '@/utils/resultadosDitado'
 import HistoricoTentativasAluno from '@/components/HistoricoTentativasAluno.vue'
@@ -269,55 +170,48 @@ const erroResultados = ref('')
 const dialogDetalhes = ref(false)
 const alunoSelecionado = ref(null)
 const resultadoSelecionado = ref(null)
+const tituloAlunos = ref(null)
 
 const headersAlunos = [
-  { title: 'Nome do Aluno', key: 'nome', align: 'start' },
-  { title: 'Matrícula', key: 'matricula', align: 'start' },
-  { title: 'Fez o Ditado', key: 'fez', align: 'center' },
-  { title: 'Entrega do melhor resultado', key: 'dataEntrega', align: 'center' },
-  { title: 'Melhor nota', key: 'nota', align: 'center' },
-  { title: 'Tentativas', key: 'numeroTentativas', align: 'center' },
-  { title: 'Erro Mais Comum', key: 'erroMaisComum', align: 'start' },
-  { title: 'Entregou Atrasado', key: 'atrasado', align: 'center' },
-  { title: 'Respostas', key: 'acoes', align: 'center', sortable: false },
+  { title: 'Aluno', key: 'nome' },
+  { title: 'Entrega', key: 'fez' },
+  { title: 'Melhor nota', key: 'nota', align: 'end' },
+  { title: 'Tentativas', key: 'numeroTentativas', align: 'end' },
 ]
 
-// Erros ordenados por quantidade (maior para menor)
-const errosOrdenados = computed(() => {
-  if (!detalhes.value?.errosPorTipo) return []
-  return [...detalhes.value.errosPorTipo].sort((a, b) => b.quantidade - a.quantidade)
-})
+const errosOrdenados = computed(() =>
+  [...(detalhes.value?.errosPorTipo ?? [])].sort((a, b) => b.quantidade - a.quantidade)
+)
+
+const maiorContagem = computed(() => Math.max(
+  1,
+  ...errosOrdenados.value.map(erro => erro.quantidade),
+  ...(detalhes.value?.errosPorCategoria ?? []).map(grupo => grupo.quantidade)
+))
 
 const lacunasParaRevisar = computed(() =>
   (detalhes.value?.lacunasIncorretasSemClassificacao ?? 0) - (detalhes.value?.lacunasIncorretasAguardandoLlm ?? 0)
 )
 
-// Calcula a largura da barra baseado no máximo
-const maxErros = computed(() => {
-  if (!errosOrdenados.value.length) return 1
-  return Math.max(...errosOrdenados.value.map(e => e.quantidade))
-})
+const palavrasOrdenadas = computed(() =>
+  (detalhes.value?.errosPorPalavra ?? [])
+    .filter(palavra => palavra.quantidadeErros > 0)
+    .sort((a, b) => b.quantidadeErros - a.quantidadeErros)
+)
 
-function calcularLarguraBarra(quantidade) {
-  return (quantidade / maxErros.value) * 100
+const formatoPercentual = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 2 })
+
+function percentual(valor) {
+  return valor == null ? '—' : formatoPercentual.format(valor) + '%'
 }
 
-// Palavras ordenadas por quantidade de erros (maior para menor)
-const palavrasOrdenadas = computed(() => {
-  if (!detalhes.value?.errosPorPalavra) return []
-  return [...detalhes.value.errosPorPalavra].sort((a, b) => b.quantidadeErros - a.quantidadeErros)
-})
+let botaoRespostas = null
 
-// Calcula a largura da barra de palavras baseado no máximo
-const maxErrosPalavra = computed(() => {
-  if (!palavrasOrdenadas.value.length) return 1
-  return Math.max(...palavrasOrdenadas.value.map(p => p.quantidadeErros))
-})
-
-function calcularLarguraBarraPalavra(quantidade) {
-  return (quantidade / maxErrosPalavra.value) * 100
+async function devolverFoco() {
+  await nextTick()
+  botaoRespostas?.focus()
+  botaoRespostas = null
 }
-
 onMounted(async () => {
   await carregarDetalhes()
   if (route.query.tentativas === '1' || route.query.resultado) {
@@ -362,27 +256,8 @@ function formatarDataHora(data) {
   })
 }
 
-function getCorProgresso(valor) {
-  if (valor >= 80) return 'success'
-  if (valor >= 50) return 'primary'
-  return 'warning'
-}
-
-function obterCorNota(nota) {
-  if (!nota && nota !== 0) return ''
-  if (nota >= 80) return 'success'
-  if (nota >= 60) return 'warning'
-  return 'error'
-}
-
-function getCorTextoNota(nota) {
-  if (!nota && nota !== 0) return ''
-  if (nota >= 80) return 'text-success'
-  if (nota >= 60) return 'text-warning'
-  return 'text-error'
-}
-
-function abrirDetalhesAluno(aluno, resultado = null) {
+function abrirDetalhesAluno(aluno, resultado = null, botao = null) {
+  botaoRespostas = botao
   alunoSelecionado.value = aluno
   resultadoSelecionado.value = resultado
   dialogDetalhes.value = true
@@ -390,53 +265,169 @@ function abrirDetalhesAluno(aluno, resultado = null) {
 </script>
 
 <style scoped>
-.border-b {
-  border-bottom: 1px solid #e0e0e0;
+.resultado-ditado {
+  max-width: 1120px;
+  margin-inline: auto;
+  color: #192b3c;
+  font-size: 1rem;
+  line-height: 1.5;
 }
 
-.erros-chart {
-  max-width: 500px;
+.cabecalho {
+  padding: clamp(16px, 4vw, 32px);
+  background: #eaf3f4;
+  border: 1px solid #c8dddf;
+  border-radius: 12px;
+}
+.cabecalho .contexto, .turma { color: #385961; }
+.cabecalho h1 {
+  font-size: clamp(1.9rem, 5vw, 2.75rem);
+  line-height: 1.15;
+  margin-block: 4px 8px;
+  overflow-wrap: anywhere;
+}
+.estado-ditado {
+  display: inline-block;
+  margin-inline-start: 6px;
+  padding: 2px 9px;
+  background: #fff;
+  border: 1px solid #acc9ca;
+  border-radius: 999px;
+  font-size: .875rem;
+  font-weight: 600;
 }
 
-.erro-bar-bg {
-  background-color: #e0e0e0;
-  border-radius: 4px;
-  height: 20px;
-  overflow: hidden;
+.atalho-alunos {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  margin-top: 8px;
+  padding: 6px 10px;
+  border: 1px solid currentColor;
+  border-radius: 6px;
+  color: #155369;
+  font-weight: 600;
+  text-decoration: none;
+}
+.atalho-alunos:hover { background: #d8e9eb; }
+.atalho-alunos .v-icon { flex: none; }
+.resultados-alunos h2 { scroll-margin-top: 88px; }
+.resultados-alunos h2:focus-visible, .atalho-alunos:focus-visible {
+  outline: 2px solid #155369;
+  outline-offset: 3px;
+}
+.resumo {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+  gap: 16px 24px;
+  margin-top: 12px;
+  padding-top: 16px;
+  border-top: 1px solid #b9d3d6;
+}
+.resumo dt { font-weight: 600; }
+.resumo dd { font-size: 2rem; line-height: 1.2; font-weight: 700; font-variant-numeric: tabular-nums; }
+.resumo dd > span { font-size: 1.25rem; color: #385961; font-weight: 500; }
+.resumo .resumo-nota { margin-top: 4px; color: #40576b; font-size: 1rem; font-weight: 400; }
+
+.quadro {
+  padding: clamp(12px, 3vw, 24px);
+  border: 1px solid #cad8dc;
+  border-radius: 12px;
+  background: #fff;
+}
+.analise, .resultados-alunos { margin-block: 24px; }
+.analise h2, .quadro h2 { font-size: 1.5rem; margin-bottom: 10px; }
+.quadro h3 { font-size: 1.125rem; margin-bottom: 4px; }
+.acao { min-height: 44px; letter-spacing: normal; font-size: 1rem; }
+.quadro :deep(.v-table) { font-size: 1rem; }
+.quadro :deep(td) { padding-block: 8px; overflow-wrap: anywhere; }
+.quadro :deep(th) { white-space: normal; }
+.quadro :deep(.v-data-table__td-title) { color: #40576b; }
+.aluno-celula { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 12px; }
+.atrasado { color: #8a371f; }
+
+summary {
+  display: list-item;
+  cursor: pointer;
+  color: #15537a;
+  padding-block: 10px;
+  min-height: 44px;
+}
+summary:focus-visible, .acao:focus-visible {
+  outline: 2px solid #15537a;
+  outline-offset: 2px;
+}
+.detalhes-aluno dl { padding-bottom: 8px; }
+.detalhes-aluno dl > div + div { margin-top: 4px; }
+.detalhes-aluno dt { font-weight: 600; }
+
+.graficos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.palavras { grid-column: 1 / -1; --cor-barra: #18736e; }
+.tipos { --cor-barra: #375e84; }
+.categorias { --cor-barra: #73518b; }
+.graficos p { color: #40576b; }
+.lista-barras { list-style: none; padding: 0; display: grid; gap: 14px; margin-top: 16px; }
+.escala {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 16px;
+  color: #40576b;
+  font-size: .875rem;
+  font-variant-numeric: tabular-nums;
+}
+.escala + .lista-barras { margin-top: 8px; }
+.medida {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 12px;
+  overflow-wrap: anywhere;
+}
+.trilho { height: 12px; margin-top: 4px; border-radius: 6px; background: #e7edf0; overflow: hidden; }
+.trilho > div { height: 100%; background: var(--cor-barra, #18736e); }
+.trilho-participacao { max-width: 260px; background: #d1e3e5; height: 8px; margin: 8px 0 4px; }
+.situacao { margin-top: 12px; }
+
+@media (min-width: 980px) {
+  .cabecalho { display: grid; grid-template-columns: 1fr 1.35fr; align-items: center; gap: 24px; }
+  .resumo { margin: 0; padding: 0 0 0 24px; border-top: 0; border-left: 1px solid #b9d3d6; }
+  .graficos { grid-template-columns: 1.25fr 1fr 1fr; }
+  .palavras { grid-column: auto; }
+}
+@media (max-width: 600px) {
+  .graficos { grid-template-columns: minmax(0, 1fr); }
 }
 
-.erro-bar {
-  background: linear-gradient(90deg, #7c4dff, #536dfe);
-  height: 100%;
-  border-radius: 4px;
-  transition: width 0.3s ease;
+@media (max-width: 700px) {
+  .resultados-alunos :deep(tbody > .v-data-table__tr--mobile) {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    margin-block: 8px 12px;
+    padding: 12px;
+    border: 1px solid #cad8dc;
+    border-radius: 8px;
+  }
+  .resultados-alunos :deep(.v-table__wrapper > table > tbody > .v-data-table__tr--mobile > td) {
+    display: block;
+    min-height: 0;
+    border-bottom: 0;
+    padding: 0 4px;
+  }
+  .resultados-alunos :deep(.v-table__wrapper > table > tbody > .v-data-table__tr--mobile > td:first-child) {
+    grid-column: 1 / -1;
+    padding: 0 0 8px;
+    margin-bottom: 8px;
+    border-bottom: 1px solid #cad8dc !important;
+  }
+  .resultados-alunos :deep(tbody > .v-data-table__tr--mobile > td:first-child .v-data-table__td-title) { display: none; }
+  .resultados-alunos :deep(tbody .v-data-table__td-value) { text-align: start; }
+  .resultados-alunos :deep(tbody .v-data-table__td-title) { font-size: .875rem; }
+  .resultados-alunos .aluno-celula { justify-content: space-between; }
+  .resultados-alunos .detalhes-aluno summary { width: fit-content; }
 }
-
-.erro-bar-palavra {
-  background: linear-gradient(90deg, #f44336, #e91e63);
-  height: 100%;
-  border-radius: 4px;
-  transition: width 0.3s ease;
+@media (max-width: 420px) {
+  .resultados-alunos :deep(tbody .v-data-table__td-title) { min-height: 3em; }
 }
-
-/* Esconde paginação */
-.tabela-sem-paginacao :deep(.v-data-table-footer) {
-  display: none !important;
-}
-
-.quadro-erros {
-  max-height: 320px;
-  overflow-y: auto;
-}
-
-
-.lista-correcao {
-  list-style: none;
-  padding: 0;
-}
-
-.lista-correcao li + li {
-  margin-top: 4px;
-}
-
 </style>
