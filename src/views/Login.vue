@@ -25,6 +25,10 @@
             </p>
           </div>
 
+          <div class="mb-6">
+            <GuiaAjuda tipo="login" />
+          </div>
+
           <div class="perfil-opcoes mb-6" role="group" aria-label="Escolha seu perfil">
             <v-btn :color="perfil === 'professor' ? 'primary' : undefined" :variant="perfil === 'professor' ? 'flat' : 'outlined'"
               :aria-pressed="perfil === 'professor'" class="text-none" @click="selecionarPerfil('professor')">
@@ -151,6 +155,7 @@
 import { computed, nextTick, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
+import GuiaAjuda from '@/components/GuiaAjuda.vue'
 
 const router = useRouter()
 const route = useRoute()
