@@ -90,6 +90,14 @@
           to="/relatorios"
           class="menu-item mb-2 rounded-lg"
         ></v-list-item>
+        <v-list-item
+          v-if="authStore.ehProfessor"
+          prepend-icon="mdi-download"
+          title="Exportar Dados"
+          value="exportar-pesquisa"
+          to="/exportar-pesquisa"
+          class="menu-item mb-2 rounded-lg"
+        />
       </template>
 
       <!-- Menu Aluno -->
