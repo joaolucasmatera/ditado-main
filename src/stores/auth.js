@@ -25,6 +25,7 @@ function normalizarTipoUsuario(tipo) {
 export const useAuthStore = defineStore('auth', () => {
   const token = ref(localStorage.getItem('token') || null)
   const usuario = ref(JSON.parse(localStorage.getItem('usuario') || 'null'))
+  let entradaRecente = false
 
   if (token.value) {
     console.log('[Auth] Token carregado do localStorage:', token.value.substring(0, 20) + '...')
@@ -60,6 +61,7 @@ export const useAuthStore = defineStore('auth', () => {
 
 
   function logout() {
+    entradaRecente = false
     token.value = null
     usuario.value = null
     localStorage.removeItem('token')
@@ -79,10 +81,17 @@ export const useAuthStore = defineStore('auth', () => {
   }
 
   function definirUsuario(novoUsuario, novoToken) {
+    entradaRecente = true
     usuario.value = novoUsuario
     token.value = novoToken
     localStorage.setItem('token', novoToken)
     localStorage.setItem('usuario', JSON.stringify(novoUsuario))
+  }
+
+  function consumirEntradaRecente() {
+    const ocorreuEntrada = entradaRecente
+    entradaRecente = false
+    return ocorreuEntrada
   }
 
   return {
@@ -98,6 +107,7 @@ export const useAuthStore = defineStore('auth', () => {
     verificarPrimeiroAcessoAluno,
     configurarPrimeiroAcessoAluno,
     logout,
+    consumirEntradaRecente,
     atualizarUsuario,
     definirUsuario
   }
