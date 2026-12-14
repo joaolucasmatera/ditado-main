@@ -36,6 +36,7 @@ const tituloPagina = computed(() => {
     'MinhasTurmas': 'Minhas Turmas',
     'ResultadoAluno': 'Resultado do ditado',
     'RelatoriosProfessor': 'Relatórios',
+    'ExportacaoPesquisa': 'Exportar dados para pesquisa',
     'RelatorioTurmaProfessor': 'Relatórios',
     'RelatorioAlunoProfessor': 'Relatórios',
     'CadastroDitado': 'Cadastro de Ditado'

@@ -43,6 +43,12 @@ const routes = [
         meta: { requerTipo: 'Professor' }
       },
       {
+        path: '/exportar-pesquisa',
+        name: 'ExportacaoPesquisa',
+        component: () => import('@/views/ExportacaoPesquisa.vue'),
+        meta: { requerTipo: 'Professor' }
+      },
+      {
         path: '/relatorios',
         name: 'RelatoriosProfessor',
         component: () => import('@/views/RelatoriosProfessor.vue'),

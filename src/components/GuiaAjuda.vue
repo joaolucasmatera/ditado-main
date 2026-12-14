@@ -46,7 +46,8 @@ const auth = useAuthStore()
 const aberto = ref(false)
 const noLogin = computed(() => props.tipo === 'login')
 const titulo = computed(() => noLogin.value ? 'Ajuda para acessar o Ditado' : 'Guia do Ditado')
-const topicos = computed(() => topicosAjuda[props.tipo])
+const topicos = computed(() => topicosAjuda[props.tipo]
+  .filter(topico => !topico.somenteProfessor || auth.ehProfessor))
 
 onMounted(() => {
   if (noLogin.value || !auth.usuario?.id || !auth.consumirEntradaRecente()) return

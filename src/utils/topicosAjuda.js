@@ -102,6 +102,15 @@ export const topicosAjuda = {
         'Use Agrupar por para mudar o período dos pontos do gráfico. Em Consultar valores do gráfico, abra Ver respostas para consultar as respostas daquele período.',
         'Use Exportar PDF para levar uma cópia do relatório. Revise o conteúdo do feedback gerado por IA antes de usá-lo.'
       ]
+    },
+    {
+      titulo: 'Exportar dados para pesquisa',
+      somenteProfessor: true,
+      passos: [
+        'No menu lateral, abra Exportar Dados e clique em Baixar base de pesquisa.',
+        'Aguarde o início do download. O ZIP contém as respostas e as classificações das tentativas das turmas que você acompanha.',
+        'Em respostas.csv, confira a palavra esperada e a resposta do aluno. Em classificacoes.csv, encontre os erros e as categorias pelo mesmo código da lacuna.'
+      ]
     }
   ],
   aluno: [
