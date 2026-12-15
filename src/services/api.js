@@ -1,13 +1,17 @@
 import axios from 'axios'
 import { useAuthStore } from '@/stores/auth'
+import { caminhoPublico } from '@/config/caminhoPublico'
 
 // Usa a mesma origem por padrão. Em Docker, o Nginx encaminha /api para o
 // serviço interno da API; em desenvolvimento, o proxy do Vite faz o mesmo.
 // Uma URL externa pode ser fornecida por VITE_API_BASE_URL no build do ambiente.
 const baseURL = import.meta.env.VITE_API_BASE_URL || '/api'
+const enderecoApi = /^https?:\/\//i.test(baseURL)
+  ? baseURL
+  : `${caminhoPublico}/${baseURL.replace(/^\/+/, '')}`
 
 const api = axios.create({
-  baseURL,
+  baseURL: enderecoApi,
   timeout: 10000
 })
 
@@ -41,7 +45,7 @@ api.interceptors.response.use(
     if (error.response?.status === 401 && !error.config?.autenticacaoPublica) {
       const authStore = useAuthStore()
       authStore.logout()
-      window.location.href = '/login'
+      window.location.assign(`${caminhoPublico}/login`)
     }
     return Promise.reject(error)
   }

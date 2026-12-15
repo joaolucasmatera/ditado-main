@@ -40,6 +40,16 @@ async function run() {
       await expect(page.getByRole('button', { name: 'Aluno', exact: true })).toBeVisible();
       await expect(page.getByPlaceholder('seu@email.com')).toHaveCount(0);
 
+      const ajudaLogin = page.getByRole('button', { name: 'Ajuda para entrar ou criar conta' });
+      await ajudaLogin.click();
+      const guiaLogin = page.getByRole('dialog', { name: 'Ajuda para acessar o Ditado' });
+      await guiaLogin.getByText('Criar uma conta de professor', { exact: true }).click();
+      await expect(guiaLogin.getByText(/Peça ao administrador da escola/)).toBeVisible();
+      await guiaLogin.getByText('Primeiro acesso do aluno', { exact: true }).click();
+      await expect(guiaLogin.getByText(/crie seu PIN/)).toBeVisible();
+      await page.keyboard.press('Escape');
+      await expect(ajudaLogin).toBeFocused();
+
       const professor = page.getByRole('button', { name: 'Professor', exact: true });
       const aluno = page.getByRole('button', { name: 'Aluno', exact: true });
       await professor.click();
@@ -56,6 +66,29 @@ async function run() {
       await page.getByPlaceholder('Digite sua senha').fill('senha-mock');
       await page.getByRole('button', { name: 'Entrar como professor', exact: true }).click();
       await expect(page).toHaveURL(/\/professor$/);
+      const guiaInterno = page.getByRole('dialog', { name: 'Guia do Ditado' });
+      await expect(guiaInterno).toBeVisible();
+      await expect(guiaInterno.getByText('Cadastrar alunos e entregar o código de entrada')).toBeVisible();
+      await guiaInterno.getByRole('button', { name: 'Fechar ajuda' }).click();
+      await page.reload();
+      const ajudaInterna = page.getByRole('button', { name: 'Ajuda', exact: true });
+      await expect(ajudaInterna).toBeVisible();
+      await expect(guiaInterno).not.toBeVisible();
+      await ajudaInterna.click();
+      await expect(guiaInterno.getByText('Navegar nos relatórios')).toBeVisible();
+      await guiaInterno.getByRole('button', { name: 'Fechar ajuda' }).click();
+      await page.evaluate(() => {
+        localStorage.removeItem('token');
+        localStorage.removeItem('usuario');
+      });
+      await page.goto(baseUrl + '/login');
+      await professor.click();
+      await page.getByPlaceholder('seu@email.com').fill('professor@mock.test');
+      await page.getByPlaceholder('Digite sua senha').fill('senha-mock');
+      await page.getByRole('button', { name: 'Entrar como professor', exact: true }).click();
+      await expect(page).toHaveURL(/\/professor$/);
+      await expect(ajudaInterna).toBeVisible();
+      await expect(guiaInterno).not.toBeVisible();
       await page.evaluate(() => localStorage.clear());
       await page.goto(baseUrl + '/login');
 
@@ -87,6 +120,8 @@ async function run() {
       await page.getByPlaceholder('Informe seu PIN').fill('1234');
       await page.getByRole('button', { name: 'Entrar como aluno', exact: true }).click();
       await expect(page).toHaveURL(/\/aluno$/);
+      await expect(guiaInterno.getByText('Fazer um ditado')).toBeVisible();
+      await expect(guiaInterno.getByText('Navegar nos relatórios')).toHaveCount(0);
 
       // Cadastro e aprovação sintéticos: o produto exige aprovador autorizado
       // (administrador da escola), então o E2E valida o contrato com fixtures.
@@ -124,7 +159,7 @@ async function run() {
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true);
       await page.close();
     }
-    console.log('PASS: login começa por perfil, troca campos, foco, cadastro de aluno e responsividade.');
+    console.log('PASS: login por perfil, cadastro, foco e guias de ajuda em desktop e celular.');
   } finally {
     await browser.close();
   }

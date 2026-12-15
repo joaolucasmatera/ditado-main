@@ -9,7 +9,9 @@
       {{ tituloPagina }}
     </v-toolbar-title>
 
-    <v-spacer v-if="route.name !== 'ResultadoAluno'"></v-spacer>
+    <div class="flex-shrink-0 ml-2 mr-3">
+      <GuiaAjuda :tipo="authStore.ehAluno ? 'aluno' : 'equipe'" />
+    </div>
   </v-app-bar>
 </template>
 
@@ -17,6 +19,7 @@
 import { computed } from 'vue'
 import { useRoute } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
+import GuiaAjuda from '@/components/GuiaAjuda.vue'
 
 const emit = defineEmits(['toggle-drawer'])
 
@@ -33,14 +36,11 @@ const tituloPagina = computed(() => {
     'MinhasTurmas': 'Minhas Turmas',
     'ResultadoAluno': 'Resultado do ditado',
     'RelatoriosProfessor': 'Relatórios',
+    'ExportacaoPesquisa': 'Exportar dados para pesquisa',
+    'RelatorioTurmaProfessor': 'Relatórios',
+    'RelatorioAlunoProfessor': 'Relatórios',
     'CadastroDitado': 'Cadastro de Ditado'
   }
   return titulos[route.name] || 'Início'
 })
 </script>
-
-<style scoped>
-.gap-3 {
-  gap: 12px;
-}
-</style>

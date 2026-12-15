@@ -1,5 +1,6 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
+import { caminhoPublico } from '@/config/caminhoPublico'
 
 const routes = [
   {
@@ -43,8 +44,26 @@ const routes = [
         meta: { requerTipo: 'Professor' }
       },
       {
+        path: '/exportar-pesquisa',
+        name: 'ExportacaoPesquisa',
+        component: () => import('@/views/ExportacaoPesquisa.vue'),
+        meta: { requerTipo: 'Professor' }
+      },
+      {
         path: '/relatorios',
         name: 'RelatoriosProfessor',
+        component: () => import('@/views/RelatoriosProfessor.vue'),
+        meta: { requerTipo: ['Professor', 'Administrador'] }
+      },
+      {
+        path: '/relatorios/turmas/:turmaId',
+        name: 'RelatorioTurmaProfessor',
+        component: () => import('@/views/RelatoriosProfessor.vue'),
+        meta: { requerTipo: ['Professor', 'Administrador'] }
+      },
+      {
+        path: '/relatorios/aluno/:turmaId/:alunoId',
+        name: 'RelatorioAlunoProfessor',
         component: () => import('@/views/RelatoriosProfessor.vue'),
         meta: { requerTipo: ['Professor', 'Administrador'] }
       },
@@ -160,7 +179,7 @@ const routes = [
 ]
 
 const router = createRouter({
-  history: createWebHistory(),
+  history: createWebHistory(caminhoPublico || '/'),
   routes
 })
 

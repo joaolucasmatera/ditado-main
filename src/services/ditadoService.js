@@ -51,9 +51,9 @@ export const ditadoService = {
     }
   },
 
-  async listarMeusDitadosAtribuidos() {
+  async listarMeusDitadosAtribuidos(turmaId) {
     try {
-      const response = await api.get("/Professores/meus-ditados-atribuidos")
+      const response = await api.get("/Professores/meus-ditados-atribuidos", { params: { turmaId } })
       return response.data
     } catch (erro) {
       console.error("Erro ao listar meus ditados atribuidos:", erro.response?.data || erro)
@@ -71,8 +71,16 @@ export const ditadoService = {
     }
   },
 
-  async gerarFeedbackProfessor() {
-    const response = await api.post('/Professores/painel/feedback', null, { timeout: 65000 })
+  async listarRespostasDoPeriodo(params) {
+    const response = await api.get('/Professores/painel/respostas', { params })
+    return response.data
+  },
+
+  async gerarFeedbackProfessor(regenerar, recorte) {
+    const response = await api.post('/Professores/painel/feedback', null, {
+      timeout: 65000,
+      params: { ...recorte, regenerar: regenerar || undefined },
+    })
     return response.data
   },
 

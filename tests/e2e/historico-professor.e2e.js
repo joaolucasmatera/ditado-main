@@ -102,7 +102,8 @@ async function run() {
     await page.goto(`${baseUrl}/turmas/${turma.id}/ditados/${ditado.id}/resultados`);
     await expect(page.getByRole('columnheader', { name: 'Melhor nota' })).toBeVisible();
     const linha = page.getByRole('row').filter({ hasText: aluno.nome });
-    await expect(linha).toContainText('33.3%');
+    await expect(linha).toContainText('33,33%');
+    const verRespostas = linha.getByRole('button', { name: 'Ver respostas de ' + aluno.nome });
     const categorias = page.getByRole('region', { name: 'Erros por categoria' });
     await expect(categorias.getByText('Acentuação · Híbrida', { exact: true })).toBeVisible();
     await expect(categorias.getByText('Concordância verbal', { exact: true })).toBeVisible();
@@ -110,13 +111,16 @@ async function run() {
     await expect(errosIdentificados.getByText('Acentuação · Correção tradicional', { exact: true })).toBeVisible();
     await expect(errosIdentificados.getByText('Definição sintética do histórico · Correção IA', { exact: true })).toBeVisible();
     await expect(page.getByText('Lacunas incorretas sem classificação: 1', { exact: true })).toBeVisible();
-    await linha.getByRole('button', { name: 'Ver tentativas do aluno' }).click();
+    await verRespostas.click();
     const dialogo = page.getByRole('dialog');
-    const tentativas = dialogo.locator('section.tentativa-grupo');
+    const tentativas = dialogo.locator('details.tentativa-grupo');
     await expect(tentativas).toHaveCount(2);
     const recente = tentativas.nth(0);
     const antiga = tentativas.nth(1);
-    await expect(recente.getByRole('heading')).toContainText('Tentativa 2');
+    await expect(recente.locator('summary')).toContainText('Tentativa 2');
+    await expect(recente).not.toHaveAttribute('open');
+    await expect(antiga).toHaveAttribute('open', '');
+    await recente.locator('summary').click();
     await expect(recente.locator('time')).toHaveAttribute('datetime', /\d{4}-\d{2}-\d{2}/);
     await expect(recente).toContainText('Nota 0%');
     await expect(recente.getByRole('columnheader', { name: 'Classificação' })).toBeVisible();
@@ -129,11 +133,11 @@ async function run() {
     await expect(recente.getByText('Categoria: Acentuação · Híbrida', { exact: true })).toBeVisible();
     await expect(recente.getByText('Categoria: Concordância verbal', { exact: true })).toBeVisible();
     await expect(recente.getByText(/^Modelo: /)).toBeVisible();
-    await expect(antiga).toContainText('Nota 33,3%');
+    await expect(antiga).toContainText('Nota 33,33%');
     await expect(antiga.locator('tbody tr').nth(1).getByRole('cell').nth(1)).toHaveText('gato');
     await dialogo.getByRole('combobox', { name: 'Ordem das tentativas' }).press('ArrowDown');
     await page.getByRole('option', { name: 'Mais antigas primeiro' }).click();
-    await expect(tentativas.nth(0).getByRole('heading')).toContainText('Tentativa 1');
+    await expect(tentativas.nth(0).locator('summary')).toContainText('Tentativa 1');
     await dialogo.getByRole('button', { name: 'Fechar' }).click();
     await page.route('**' + historicoPath, async route => {
       const resposta = await route.fetch();
@@ -144,8 +148,9 @@ async function run() {
       detalhes[1].classificacoes = [];
       return route.fulfill({ response: resposta, json: historico });
     });
-    await linha.getByRole('button', { name: 'Ver tentativas do aluno' }).click();
-    const tentativaComLegado = tentativas.filter({ has: page.getByRole('heading', { name: /^Tentativa 2/ }) });
+    await verRespostas.click();
+    const tentativaComLegado = tentativas.filter({ has: page.locator('summary').filter({ hasText: /^Tentativa 2/ }) });
+    await tentativaComLegado.locator('summary').click();
     await expect(tentativaComLegado.getByText('Categoria não registrada', { exact: true })).toBeVisible();
     const lacunaEmRevisao = tentativaComLegado.getByRole('row').filter({ hasText: 'cachorro' });
     await expect(lacunaEmRevisao.getByText('Correção IA · Em revisão')).toBeVisible();

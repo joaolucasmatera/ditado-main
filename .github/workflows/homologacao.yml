@@ -1,0 +1,22 @@
+name: Solicitar homologação do frontend
+
+on:
+  push:
+    branches: [develop]
+
+permissions:
+  contents: read
+
+jobs:
+  dispatch:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Solicitar build integrado
+        env:
+          GH_TOKEN: ${{ secrets.BACKEND_DISPATCH_TOKEN }}
+          FRONTEND_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          [[ -n "$GH_TOKEN" ]] || { echo 'Configure BACKEND_DISPATCH_TOKEN com acesso de escrita a Actions no backend.' >&2; exit 1; }
+          gh workflow run lightsail-images.yml --repo joaolucasmatera/Ditado.api \
+            --ref development -f "frontend_sha=$FRONTEND_SHA"
