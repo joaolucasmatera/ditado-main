@@ -1,5 +1,6 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
+import { caminhoPublico } from '@/config/caminhoPublico'
 
 const routes = [
   {
@@ -178,7 +179,7 @@ const routes = [
 ]
 
 const router = createRouter({
-  history: createWebHistory(),
+  history: createWebHistory(caminhoPublico || '/'),
   routes
 })
 
